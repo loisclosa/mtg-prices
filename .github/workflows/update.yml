@@ -51,6 +51,13 @@ jobs:
       - name: Verify exact-printing metadata
         run: node scripts/validate-hareruya-feed.mjs
 
+      - name: Upload Hareruya scrape for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: hareruya-scrape-diagnostics
+          path: hareruya/prices.json
+          retention-days: 7
+
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
