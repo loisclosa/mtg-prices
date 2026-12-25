@@ -1,7 +1,73 @@
 # One card name per line. Edit this list to choose what the daily scraper monitors.
 # Your browser's private saved lists stay private and are not automatically uploaded.
 # Keep the list to 100 cards or fewer to stay within a reasonable daily scrape.
-Ragavan, Nimble Pilferer
-Sol Ring
-Lightning Bolt
-Rhystic Study
+Amalia Benavides Aguirre
+Soul Warden
+Soul's Attendant
+Aunt May
+Guide of Souls
+Starscape Cleric
+Liliana the Faultless
+Lunarch Veteran
+Sacred Cat
+Daxos, Blessed by the Sun
+Auriok Champion
+Hinterland Sanctifier
+Curious Farm Animals
+Enlightened Confidant
+Blood Artist
+Zulaport Cutthroat
+Cruel Celebrant
+Vengeful Bloodwitch
+Marionette Apprentice
+Salt Vampire
+Bartolomé del Presidio
+Emperor of Bones
+Viscera Seer
+Carrion Feeder
+Fleshtaker
+Elas il-Kor, Sadistic Pilgrim
+Umbral Collar Zealot
+Dismember
+Snuff Out
+Unearth
+Raise the Past
+Rally the Ancestors
+Return to the Ranks
+Lingering Souls
+Rotten Reunion
+Dewdrop Cure
+Helping Hand
+Jolted Awake
+Ajani's Welcome
+Case of the Uneaten Feast
+Aether Vial
+Sorin of House Markov
+Archivist of Oghma
+Brave the Elements
+Command Beacon
+Curse of Silence
+Danitha, Sword of Hope
+Doorkeeper Thrull
+Elite Spellbinder
+Fateful Absence
+Get Lost
+Gift of Granite
+Hope of Ghirapur
+Kor Sanctifiers
+March of Otherworldly Light
+Mask of Law and Grace
+Phelia, Exuberant Shepherd
+Portable Hole
+Ranger-Captain of Eos
+Rest in Peace
+Ruins of Trokair
+Sanctifier en-Vec
+Spectacular Spider-Man
+Springleaf Drum
+Talon Gates of Madara
+The Duke, Rebel Sentry
+Witch Enchanter
+Gemstone Caverns
+Teferi's Protection
+Idolized
