@@ -42,14 +42,34 @@ function conditionAndQuantity(text) {
     stock: quantityFrom(match[2])
   };
 }
-function setAndNumber(title) {
+async function loadScryfallSetCodes() {
+  const response = await fetch('https://api.scryfall.com/sets', {
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'MtgPesoPriceChecker/1.0 (Hareruya daily price feed)'
+    },
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!response.ok) throw new Error('Scryfall set lookup returned HTTP ' + response.status);
+  const payload = await response.json();
+  return new Map((payload.data || []).map(set => [normalize(set.name), String(set.code).toLowerCase()]));
+}
+
+function setAndNumber(title, setCodes) {
   const value = String(title || '');
-  const collector = value.match(/^\s*\(([^)]+)\)/)?.[1]?.trim() || '';
+  // Hareruya titles commonly look like 【EN】(138)《Card Name》[Modern Horizons 2].
+  const collector = value.match(/^\s*(?:【[^】]*】)*\(([^)]+)\)/)?.[1]?.trim() || '';
+  const setName = value.match(/\[([^\]]+)\]/)?.[1]?.trim() || '';
+  const directSet = /^[A-Z0-9-]{2,12}$/i.test(setName) ? setName.toLowerCase() : '';
   const prefixMatch = collector.match(/^([A-Z0-9]{2,8})[-_](.+)$/i);
-  const set = value.match(/\[([A-Z0-9-]{2,12})\]/i)?.[1]
-    || prefixMatch?.[1] || '';
-  const number = prefixMatch?.[2] || collector;
-  return { set_code: set.toLowerCase(), collector_number: number.replace(/^0+(?=\d)/, '') };
+  const setCode = setCodes.get(normalize(setName)) || directSet || prefixMatch?.[1]?.toLowerCase() || '';
+  const number = prefixMatch && prefixMatch[1].toLowerCase() === setCode
+    ? prefixMatch[2] : collector;
+  return {
+    set_code: setCode,
+    set_name: setName,
+    collector_number: number.replace(/^0+(?=\d)/, '')
+  };
 }
 
 async function captureSearch(context, cardName) {
@@ -202,7 +222,7 @@ function buildListings(blocks, docs, cardName) {
     const productId = productIdFromHref(block.href);
     const doc = byId.get(productId) || {};
     const title = doc.product_name_en || block.title || doc.card_name || cardName;
-    const meta = setAndNumber(title);
+    const meta = setAndNumber(title, setCodes);
     const languageCode = String(doc.language || '').toUpperCase();
     const language = languageCode === '2' || languageCode === 'EN' || languageCode === 'ENGLISH' || /【EN】/i.test(block.title) || String(block.href).includes('lang=EN') ? 'EN' : 'UNKNOWN';
     if (language !== 'EN') continue;
@@ -210,6 +230,7 @@ function buildListings(blocks, docs, cardName) {
       card_name: doc.card_name || cardName,
       product_name_en: title,
       set_code: meta.set_code,
+      set_name: meta.set_name,
       collector_number: meta.collector_number,
       foil: String(doc.foil_flg || '').toLowerCase() === '1' || /\\bfoil\\b/i.test(title),
       language,
@@ -242,6 +263,14 @@ function buildListings(blocks, docs, cardName) {
     }
   }
   return listings;
+}
+
+let setCodes = new Map();
+try {
+  setCodes = await loadScryfallSetCodes();
+  console.log('Loaded ' + setCodes.size + ' Scryfall set-name mappings.');
+} catch (error) {
+  console.warn('Set-name mapping unavailable; exact Hareruya-to-Scryfall printing matches may be incomplete:', error.message);
 }
 
 const browser = await chromium.launch({ headless: true });
