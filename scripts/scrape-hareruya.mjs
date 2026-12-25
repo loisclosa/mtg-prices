@@ -66,12 +66,13 @@ async function captureSearch(context, cardName) {
 
   try {
     await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await page.waitForTimeout(1600);
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(500);
     const payloads = (await Promise.all(payloadPromises)).filter(Boolean);
     const apiDocs = payloads.flatMap(docsFrom).filter(doc => {
       const language = String(doc.language || '').toUpperCase();
       const name = normalize(doc.card_name || doc.product_name_en || '');
-      return (language === '2' || language === 'EN' || language === '')
+      return (language === '2' || language === 'EN') && name
         && (name.includes(normalize(cardName)) || normalize(cardName).includes(name));
     });
 
@@ -118,7 +119,7 @@ async function captureSearch(context, cardName) {
         const nextDocs = docsFrom(nextPayload).filter(doc => {
           const language = String(doc.language || '').toUpperCase();
           const name = normalize(doc.card_name || doc.product_name_en || '');
-          return (language === '2' || language === 'EN' || language === '')
+          return (language === '2' || language === 'EN') && name
             && (name.includes(normalize(cardName)) || normalize(cardName).includes(name));
         });
         if (!nextDocs.length) break;
@@ -202,13 +203,16 @@ function buildListings(blocks, docs, cardName) {
     const doc = byId.get(productId) || {};
     const title = doc.product_name_en || block.title || doc.card_name || cardName;
     const meta = setAndNumber(title);
+    const languageCode = String(doc.language || '').toUpperCase();
+    const language = languageCode === '2' || languageCode === 'EN' || /【EN】|\\bEN\\b/i.test(block.title) ? 'EN' : 'UNKNOWN';
+    if (language !== 'EN') continue;
     const base = {
       card_name: doc.card_name || cardName,
       product_name_en: title,
       set_code: meta.set_code,
       collector_number: meta.collector_number,
-      foil: String(doc.foil_flg || '').toLowerCase() === '1' || /\bfoil\b/i.test(title),
-      language: 'EN',
+      foil: String(doc.foil_flg || '').toLowerCase() === '1' || /\\bfoil\\b/i.test(title),
+      language,
       product_id: productId || String(doc.product || ''),
       image_url: doc.image_url || '',
       scraped_at: new Date().toISOString()
