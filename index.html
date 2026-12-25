@@ -129,12 +129,12 @@ async function api(url){
   return r.json();
 }
 function parse(line){
-  let t=line.trim(); if(!t||/^(deck|sideboard|commander|\\/\\/)/i.test(t)&&!/^commander'?s? /i.test(t))return null;
-  let qty=1,m=t.match(/^(\\d+)x?\\s+(.+)/i); if(m){qty=Math.max(1,+m[1]);t=m[2]}
-  const foilSpecified=/\\*F\\*/i.test(t), foil=foilSpecified; t=t.replace(/\\*[A-Z]\\*/gi,'').trim();
-  let set='',num='';m=t.match(/^(.*?)\\s*[\\(\\[]([A-Za-z0-9]{2,6})[\\)\\]]\\s*(\\S+)?$/);
+  let t=line.trim(); if(!t||/^(deck|sideboard|commander|\/\/)/i.test(t)&&!/^commander'?s? /i.test(t))return null;
+  let qty=1,m=t.match(/^(\d+)x?\s+(.+)/i); if(m){qty=Math.max(1,+m[1]);t=m[2]}
+  const foilSpecified=/\*F\*/i.test(t), foil=foilSpecified; t=t.replace(/\*[A-Z]\*/gi,'').trim();
+  let set='',num='';m=t.match(/^(.*?)\s*[\(\[]([A-Za-z0-9]{2,6})[\)\]]\s*(\S+)?$/);
   if(m){t=m[1];set=m[2].toLowerCase();num=m[3]||''}
-  return{name:t.replace(/\"/g,''),qty,set,num,foil,foilSpecified};
+  return{name:t.replace(/"/g,''),qty,set,num,foil,foilSpecified};
 }
 const midFiles={};let midMeta=null;
 const grab=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
