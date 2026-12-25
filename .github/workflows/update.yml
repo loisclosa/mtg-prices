@@ -35,6 +35,9 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Run scraper unit tests
+        run: npm test
+
       - name: Validate scraper syntax
         run: node --check scripts/scrape-hareruya.mjs
 
