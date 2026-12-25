@@ -1,7 +1,7 @@
 // Daily Hareruya listing scraper.
-// Uses Playwright to open Hareruya's own English search page, capture its
-// public JSON search response, and ask the site's lazy-listing endpoint for
-// the per-condition price/stock rows shown by the storefront.
+// Playwright loads the public English product search page and captures the
+// site's JSON listing request. A second request retrieves the condition and
+// stock rows rendered by Hareruya's own search results.
 import { chromium } from 'playwright';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
@@ -15,94 +15,99 @@ const DELAY_MS = Number(process.env.HARERUYA_DELAY_MS || 1800);
 const BATCH_SIZE = 15;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-const normalize = value => String(value || '')
-  .normalize('NFKC')
-  .toLowerCase()
-  .replace(/[’‘\`´]/g, "'")
-  .replace(/\s+/g, ' ')
-  .trim();
+const normalize = value => String(value || '').normalize('NFKC').toLowerCase()
+  .replace(/[’‘\`´]/g, "'").replace(/\s+/g, ' ').trim();
 
-const readWatchlist = async () => (await readFile(WATCHLIST, 'utf8'))
-  .split(/\r?\n/)
-  .map(line => line.trim())
-  .filter(line => line && !line.startsWith('#'))
+const cards = (await readFile(WATCHLIST, 'utf8')).split(/\r?\n/)
+  .map(line => line.trim()).filter(line => line && !line.startsWith('#'))
   .slice(0, MAX_CARDS);
 
-function getDocs(payload) {
-  return payload?.response?.docs
-    || payload?.data?.response?.docs
-    || payload?.docs
-    || payload?.data?.docs
-    || [];
+function docsFrom(payload) {
+  return payload?.response?.docs || payload?.data?.response?.docs
+    || payload?.docs || payload?.data?.docs || [];
 }
-
-function parseSetAndNumber(productNameEn) {
-  const title = String(productNameEn || '');
-  const collector = title.match(/^\s*\(([^)]+)\)/)?.[1]?.trim() || '';
-  const set = title.match(/\[([A-Z0-9-]{2,12})\]/i)?.[1]?.toUpperCase() || '';
-  return { set_code: set, collector_number: collector };
-}
-
-function cleanCondition(value) {
-  return String(value || '').replace(/[【】]/g, '').replace(/\s*Stock\s*$/i, '').trim();
-}
-
-function extractPrice(value) {
-  const match = String(value || '').match(/[¥￥]\s*([\d,]+)/);
+function yenFrom(text) {
+  const match = String(text || '').match(/[¥￥]\s*([\d,]+)/);
   return match ? Number(match[1].replace(/,/g, '')) : null;
 }
-
-function readQty(value) {
-  const match = String(value || '').match(/([\d,]+)/);
+function quantityFrom(text) {
+  const match = String(text || '').match(/([\d,]+)/);
   return match ? Number(match[1].replace(/,/g, '')) : 0;
 }
+function conditionAndQuantity(text) {
+  const match = String(text || '').replace(/\s+/g, ' ').match(/【?\s*([^:：]+?)\s*:\s*([\d,]+)\s*】?/);
+  if (!match) return null;
+  return {
+    condition: match[1].replace(/\s*Stock\s*$/i, '').replace(/[-+]+$/g, '').trim(),
+    stock: quantityFrom(match[2])
+  };
+}
+function setAndNumber(title) {
+  const value = String(title || '');
+  const collector = value.match(/^\s*\(([^)]+)\)/)?.[1]?.trim() || '';
+  const prefixMatch = collector.match(/^([A-Z0-9]{2,8})[-_](.+)$/i);
+  const set = value.match(/\[([A-Z0-9-]{2,12})\]/i)?.[1]
+    || prefixMatch?.[1] || '';
+  const number = prefixMatch?.[2] || collector;
+  return { set_code: set.toLowerCase(), collector_number: number.replace(/^0+(?=\d)/, '') };
+}
 
-async function searchCard(browser, cardName) {
-  const page = await browser.newPage({
-    locale: 'en-US',
-    extraHTTPHeaders: { 'Accept-Language': 'en-US,en;q=0.9' }
-  });
-  const captures = [];
-
-  // The site performs its product search through this JSON endpoint.
+async function captureSearch(context, cardName) {
+  const page = await context.newPage();
+  const payloadPromises = [];
   page.on('response', response => {
     if (!response.url().includes('/products/search/unisearch_api')) return;
-    captures.push(response.json().catch(() => null));
+    payloadPromises.push(response.json().catch(() => null));
   });
 
   const url = new URL(SEARCH_URL);
   url.searchParams.set('product', cardName);
-  // Ask for English results where the site accepts this form parameter.
   url.searchParams.set('language[]', '2');
 
   try {
     await page.goto(url.toString(), { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await page.waitForTimeout(1300);
-
-    let payloads = await Promise.all(captures);
-    let docs = payloads.filter(Boolean).flatMap(getDocs);
-    docs = docs.filter(doc => {
-      const language = String(doc.language ?? '');
+    await page.waitForTimeout(1600);
+    const payloads = (await Promise.all(payloadPromises)).filter(Boolean);
+    const apiDocs = payloads.flatMap(docsFrom).filter(doc => {
+      const language = String(doc.language || '').toUpperCase();
       const name = normalize(doc.card_name || doc.product_name_en || '');
-      return (language === '2' || language.toUpperCase() === 'EN')
-        && name.includes(normalize(cardName));
+      return (language === '2' || language === 'EN' || language === '')
+        && (name.includes(normalize(cardName)) || normalize(cardName).includes(name));
     });
 
-    // Some search responses are paginated at 60 listings. Use the exact API
-    // URL emitted by the page, not a guessed endpoint or a proxy service.
-    const apiResponseUrl = payloads.length
-      ? captures.length
-        ? (await page.evaluate(() => performance.getEntriesByType('resource')
-            .map(entry => entry.name)
-            .filter(name => name.includes('/products/search/unisearch_api'))
-            .pop() || ''))
-        : ''
-      : '';
+    const apiUrl = await page.evaluate(() => performance.getEntriesByType('resource')
+      .map(entry => entry.name)
+      .filter(name => name.includes('/products/search/unisearch_api'))
+      .pop() || '');
 
-    if (docs.length < MAX_LISTINGS && apiResponseUrl) {
-      const first = new URL(apiResponseUrl);
-      const firstPayload = payloads.find(item => getDocs(item).length) || {};
-      const total = Number(firstPayload?.response?.numFound || 0);
+    // Some Hareruya page variants render the listings directly. Keep this
+    // fallback so a harmless frontend implementation change does not lose data.
+    const domBlocks = await page.locator('.itemList').evaluateAll(elements => elements.map(block => {
+      const getText = selector => (block.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
+      const link = block.querySelector('.itemDataWrapper .itemData a.itemName')
+        || block.querySelector('.itemData a');
+      const href = link?.getAttribute('href') || '';
+      return {
+        href,
+        title: (link?.textContent || '').replace(/\s+/g, ' ').trim(),
+        mainCondition: getText('.itemDataWrapper .itemDetail__stock'),
+        mainPrice: getText('.itemDataWrapper .itemDetail__price'),
+        mainClass: block.querySelector('.itemUserAct__cart [data-productclass]')?.getAttribute('data-productclass') || '',
+        extras: [...block.querySelectorAll('.row.not-first.ng-star-inserted')].map(row => ({
+          condition: (row.querySelector('strong')?.textContent || '').trim(),
+          stock: (row.querySelector('div.col-xs-2')?.textContent || '').trim(),
+          price: (row.querySelector('.col-xs-4')?.textContent || '').trim(),
+          productClass: row.querySelector('.addCart[data-productclass]')?.getAttribute('data-productclass') || ''
+        }))
+      };
+    }));
+
+    // If the page emitted a paginated JSON request, retrieve later pages from
+    // the same browser context and stop at the configured listing cap.
+    const docs = [...apiDocs];
+    if (apiUrl && docs.length) {
+      const first = new URL(apiUrl);
+      const total = Number(payloads.find(item => docsFrom(item).length)?.response?.numFound || 0);
       let pageNumber = Number(first.searchParams.get('page') || 1);
       while (docs.length < Math.min(total, MAX_LISTINGS)) {
         pageNumber += 1;
@@ -110,11 +115,11 @@ async function searchCard(browser, cardName) {
         const response = await page.request.get(first.toString(), { timeout: 30000 });
         if (!response.ok()) break;
         const nextPayload = await response.json().catch(() => null);
-        const nextDocs = getDocs(nextPayload).filter(doc => {
-          const language = String(doc.language ?? '');
+        const nextDocs = docsFrom(nextPayload).filter(doc => {
+          const language = String(doc.language || '').toUpperCase();
           const name = normalize(doc.card_name || doc.product_name_en || '');
-          return (language === '2' || language.toUpperCase() === 'EN')
-            && name.includes(normalize(cardName));
+          return (language === '2' || language === 'EN' || language === '')
+            && (name.includes(normalize(cardName)) || normalize(cardName).includes(name));
         });
         if (!nextDocs.length) break;
         docs.push(...nextDocs);
@@ -123,158 +128,152 @@ async function searchCard(browser, cardName) {
       }
     }
 
-    // Keep one copy of each actual Hareruya product/lot, then cap the result.
-    const unique = new Map();
-    for (const doc of docs) {
-      const key = String(doc.product) + ':' + String(doc.product_class);
-      if (!unique.has(key)) unique.set(key, doc);
-    }
-    return [...unique.values()].slice(0, MAX_LISTINGS);
-  } finally {
+    return { page, docs: [...new Map(docs.map(doc => [
+      String(doc.product) + ':' + String(doc.product_class), doc
+    ])).values()].slice(0, MAX_LISTINGS), domBlocks };
+  } catch (error) {
     await page.close();
+    throw error;
   }
 }
 
-async function fetchConditionRows(page, docs) {
+async function fetchConditionHtml(page, docs) {
   const form = new URLSearchParams();
   docs.forEach((doc, index) => {
     const prefix = 'docs[' + index + ']';
-    const fields = {
-      product: doc.product,
-      product_name: doc.product_name,
-      product_name_en: doc.product_name_en,
-      card_name: doc.card_name,
-      language: doc.language,
-      price: doc.price,
-      image_url: doc.image_url,
-      foil_flg: doc.foil_flg,
-      stock: doc.stock,
-      weekly_sales: doc.weekly_sales,
-      product_class: doc.product_class,
-      card_condition: doc.card_condition,
-      sale_flg: doc.sale_flg,
-      high_price_code: doc.high_price_code
-    };
-    for (const [key, value] of Object.entries(fields)) {
-      form.set(prefix + '[' + key + ']', String(value ?? ''));
+    for (const key of [
+      'product', 'product_name', 'product_name_en', 'card_name', 'language',
+      'price', 'image_url', 'foil_flg', 'stock', 'weekly_sales',
+      'product_class', 'card_condition', 'sale_flg', 'high_price_code'
+    ]) {
+      form.set(prefix + '[' + key + ']', String(doc[key] ?? ''));
     }
   });
   form.set('css', 'itemList');
-
   const response = await page.request.post(LAZY_URL, {
     data: form.toString(),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     timeout: 45000
   });
-  if (!response.ok()) {
-    throw new Error('Hareruya condition endpoint returned HTTP ' + response.status());
-  }
+  if (!response.ok()) throw new Error('Condition lookup returned HTTP ' + response.status());
   return response.text();
 }
 
-async function parseLazyHtml(browser, html, sourceDocs, requestedName) {
+function productIdFromHref(href) {
+  try {
+    return new URL(href, SEARCH_URL).pathname.split('/').filter(Boolean).pop() || '';
+  } catch {
+    return '';
+  }
+}
+
+async function parseLazyHtml(browser, html, docs, cardName) {
   const page = await browser.newPage();
   try {
     await page.setContent(html, { waitUntil: 'domcontentloaded' });
     const blocks = await page.locator('.itemList').evaluateAll(elements => elements.map(block => {
-      const text = selector => (block.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
-      const href = block.querySelector('.itemDataWrapper .itemData a.itemName')?.getAttribute('href')
-        || block.querySelector('.itemData a')?.getAttribute('href') || '';
-      const mainClass = block.querySelector('.itemUserAct__cart [data-productclass]')?.getAttribute('data-productclass') || '';
-      const extras = [...block.querySelectorAll('.row.not-first.ng-star-inserted')].map(row => ({
-        condition: (row.querySelector('strong')?.textContent || '').trim(),
-        stock: (row.querySelector('div.col-xs-2')?.textContent || '').trim(),
-        price: (row.querySelector('.col-xs-4')?.textContent || '').trim(),
-        productClass: row.querySelector('.addCart[data-productclass]')?.getAttribute('data-productclass') || ''
-      }));
+      const getText = selector => (block.querySelector(selector)?.textContent || '').replace(/\s+/g, ' ').trim();
+      const link = block.querySelector('.itemDataWrapper .itemData a.itemName');
       return {
-        href,
-        mainClass,
-        mainCondition: text('.itemDataWrapper .itemDetail__stock'),
-        mainPrice: text('.itemDataWrapper .itemDetail__price'),
-        extras
+        href: link?.getAttribute('href') || '',
+        title: (link?.textContent || '').replace(/\s+/g, ' ').trim(),
+        mainCondition: getText('.itemDataWrapper .itemDetail__stock'),
+        mainPrice: getText('.itemDataWrapper .itemDetail__price'),
+        mainClass: block.querySelector('.itemUserAct__cart [data-productclass]')?.getAttribute('data-productclass') || '',
+        extras: [...block.querySelectorAll('.row.not-first.ng-star-inserted')].map(row => ({
+          condition: (row.querySelector('strong')?.textContent || '').trim(),
+          stock: (row.querySelector('div.col-xs-2')?.textContent || '').trim(),
+          price: (row.querySelector('.col-xs-4')?.textContent || '').trim(),
+          productClass: row.querySelector('.addCart[data-productclass]')?.getAttribute('data-productclass') || ''
+        }))
       };
     }));
-
-    const byProduct = new Map(sourceDocs.map(doc => [String(doc.product), doc]));
-    const listings = [];
-    for (const block of blocks) {
-      const href = new URL(block.href, SEARCH_URL);
-      const productId = href.pathname.split('/').filter(Boolean).pop();
-      const doc = byProduct.get(String(productId));
-      if (!doc) continue;
-
-      const base = parseSetAndNumber(doc.product_name_en);
-      const sourceUrl = 'https://www.hareruyamtg.com/en/products/detail/'
-        + doc.product + '?lang=EN&class=';
-
-      const add = (conditionText, priceText, stockText, productClass) => {
-        const price = extractPrice(priceText);
-        const stock = readQty(stockText);
-        const condition = cleanCondition(conditionText);
-        if (!price || !stock || !condition) return;
-        listings.push({
-          card_name: doc.card_name || requestedName,
-          product_name_en: doc.product_name_en || '',
-          set_code: base.set_code,
-          collector_number: base.collector_number,
-          foil: String(doc.foil_flg) === '1',
-          language: 'EN',
-          condition,
-          price_jpy: price,
-          stock,
-          in_stock: stock > 0,
-          product_id: String(doc.product),
-          product_class: String(productClass || doc.product_class || ''),
-          image_url: doc.image_url || '',
-          source_url: sourceUrl + encodeURIComponent(productClass || doc.product_class || ''),
-          scraped_at: new Date().toISOString()
-        });
-      };
-
-      // The main item row.
-      const mainStock = block.mainCondition.match(/【?\s*([^:：]+?)\s*:\s*([\d,]+)/);
-      if (mainStock) add(mainStock[1], block.mainPrice, mainStock[2], block.mainClass || doc.product_class);
-
-      // Additional conditions shown beneath the main row.
-      for (const extra of block.extras) {
-        add(extra.condition, extra.price, extra.stock, extra.productClass);
-      }
-    }
-    return listings;
+    return buildListings(blocks, docs, cardName);
   } finally {
     await page.close();
   }
 }
 
-const cards = await readWatchlist();
+function buildListings(blocks, docs, cardName) {
+  const byId = new Map(docs.map(doc => [String(doc.product), doc]));
+  const listings = [];
+  for (const block of blocks) {
+    const productId = productIdFromHref(block.href);
+    const doc = byId.get(productId) || {};
+    const title = doc.product_name_en || block.title || doc.card_name || cardName;
+    const meta = setAndNumber(title);
+    const base = {
+      card_name: doc.card_name || cardName,
+      product_name_en: title,
+      set_code: meta.set_code,
+      collector_number: meta.collector_number,
+      foil: String(doc.foil_flg || '').toLowerCase() === '1' || /\bfoil\b/i.test(title),
+      language: 'EN',
+      product_id: productId || String(doc.product || ''),
+      image_url: doc.image_url || '',
+      scraped_at: new Date().toISOString()
+    };
+    const add = (condition, priceText, stockText, productClass) => {
+      const price = yenFrom(priceText);
+      const stock = quantityFrom(stockText);
+      const grade = String(condition || '').replace(/\s*Stock\s*$/i, '').replace(/[-+]+$/g, '').trim();
+      if (!price || !stock || !grade) return;
+      const cls = String(productClass || doc.product_class || '');
+      listings.push({
+        ...base,
+        condition: grade,
+        price_jpy: price,
+        stock,
+        in_stock: stock > 0,
+        product_class: cls,
+        source_url: 'https://www.hareruyamtg.com/en/products/detail/'
+          + encodeURIComponent(base.product_id) + '?lang=EN&class=' + encodeURIComponent(cls)
+      });
+    };
+
+    const main = conditionAndQuantity(block.mainCondition);
+    if (main) add(main.condition, block.mainPrice, String(main.stock), block.mainClass);
+    for (const extra of block.extras || []) {
+      add(extra.condition, extra.price, extra.stock, extra.productClass);
+    }
+  }
+  return listings;
+}
+
 const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({
+  locale: 'en-US',
+  extraHTTPHeaders: { 'Accept-Language': 'en-US,en;q=0.9' }
+});
 const results = [];
 const errors = [];
 
 try {
-  const requestPage = await browser.newPage({
-    locale: 'en-US',
-    extraHTTPHeaders: { 'Accept-Language': 'en-US,en;q=0.9' }
-  });
-
   for (const [index, cardName] of cards.entries()) {
     console.log('[' + (index + 1) + '/' + cards.length + '] ' + cardName);
     try {
-      const docs = await searchCard(browser, cardName);
-      if (!docs.length) {
-        errors.push({ card: cardName, error: 'No English listings captured from Hareruya search.' });
-        console.warn('No English listings found for ' + cardName);
-        await sleep(DELAY_MS);
-        continue;
+      const { page, docs, domBlocks } = await captureSearch(context, cardName);
+      let listings = [];
+
+      if (docs.length) {
+        for (let start = 0; start < docs.length; start += BATCH_SIZE) {
+          const batch = docs.slice(start, start + BATCH_SIZE);
+          const html = await fetchConditionHtml(page, batch);
+          listings.push(...await parseLazyHtml(browser, html, batch, cardName));
+          await sleep(500);
+        }
+      } else if (domBlocks.length) {
+        // The normal search page sometimes contains all visible stock rows.
+        listings = buildListings(domBlocks, [], cardName);
       }
 
-      for (let start = 0; start < docs.length; start += BATCH_SIZE) {
-        const batch = docs.slice(start, start + BATCH_SIZE);
-        const html = await fetchConditionRows(requestPage, batch);
-        const parsed = await parseLazyHtml(browser, html, batch, cardName);
-        results.push(...parsed);
-        await sleep(700);
+      await page.close();
+      if (!listings.length) {
+        errors.push({ card: cardName, error: 'No English in-stock listings parsed. The search markup or filter may have changed.' });
+        console.warn('No listings found for ' + cardName);
+      } else {
+        results.push(...listings);
+        console.log('  Found ' + listings.length + ' condition listings.');
       }
     } catch (error) {
       errors.push({ card: cardName, error: error.message });
@@ -282,28 +281,28 @@ try {
     }
     await sleep(DELAY_MS);
   }
-  await requestPage.close();
 } finally {
+  await context.close();
   await browser.close();
 }
 
-const uniqueResults = [...new Map(results.map(item => [
+const unique = [...new Map(results.map(item => [
   [item.product_id, item.product_class, item.condition, item.price_jpy].join(':'),
   item
 ])).values()];
+
+if (cards.length && unique.length === 0) {
+  throw new Error('No Hareruya listings were extracted. Refusing to publish an empty feed.');
+}
 
 const output = {
   source: 'Hareruya',
   updated_at: new Date().toISOString(),
   watchlist_count: cards.length,
-  listing_count: uniqueResults.length,
-  listings: uniqueResults,
+  listing_count: unique.length,
+  listings: unique,
   errors
 };
-
 await mkdir('hareruya', { recursive: true });
-if (cards.length && uniqueResults.length === 0) {
-  throw new Error('No Hareruya listings were extracted. Keeping the previous published price feed.');
-}
 await writeFile(OUTPUT, JSON.stringify(output, null, 2) + '\n');
-console.log('Saved ' + uniqueResults.length + ' listings from ' + cards.length + ' watchlist cards.');
+console.log('Saved ' + unique.length + ' Hareruya condition listings for ' + cards.length + ' cards.');
