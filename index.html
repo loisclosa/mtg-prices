@@ -238,7 +238,7 @@ const NAMES={NM:'Near Mint',LP:'Lightly Played',MP:'Moderately Played',HP:'Heavi
 const cut=it=>S.cond[it.cond]/100, num=v=>{const n=parseFloat(v);return n>0?n:null};
 const yr=n=>'x'+String(+n.toFixed(3)).replace(/^0/,'');
 let hareruyaFeed=null;
-const cleanCollector=v=>String(v??'').toLowerCase().replace(/^0+(?=\d)/,'');
+const cleanCollector=v=>String(v??'').toLowerCase().replace(/(^|-)0+(?=\d)/g,'$1');
 const cleanHarCondition=v=>{const c=String(v??'').toUpperCase().replace(/[+-]/g,'').replace(/\s+/g,'').trim();return c==='EX'?'SP':c};
 function dailyHareruyaPrice(it, version=chosen(it)){
   if(!hareruyaFeed?.listings?.length)return null;
@@ -306,19 +306,42 @@ function verdict(it){
 }
 const parseHar=(text,it,version=chosen(it))=>parseAll(text,it,version).filter(x=>x.lang==='EN');
 function parseAll(text,it,version=chosen(it)){
-  const out=[],p=version,want=wanted(it),re=/【(JP|EN|[A-Z]{2,3})】([^¥￥]{1,260}?)[¥￥]\s*([\d,]+)(?:\s*【([A-Z+-]{1,4})[^:：】]*[:：]\s*(\d+)】)?/g;let m;
-  while(m=re.exec(text)){
-    const t=m[2];if(!harNames(t).includes(want))continue;
-    const foil=/foil/i.test(t.split('《')[0]),set=((t.match(/》\s*(?:【[^】]*】)?\s*\[([^\]]+)\]/)||[])[1]||'').trim();
-    // Hareruya product IDs commonly include the set prefix, e.g. (CLB-004).
-    // Extract only a trailing numeric collector suffix; keep non-numeric IDs unresolved.
-    const rawId=((t.match(/\(([A-Za-z0-9-]+)\)/)||[])[1]||'');
-    const idNumber=rawId.match(/(?:^|-)(\d+)$/);
-    const no=idNumber?idNumber[1].replace(/^0+/,''):(/^\d+$/.test(rawId)?rawId.replace(/^0+/,''):'');
-    const hit=set.toLowerCase()===p.set&&foil===(p.fin!=='nonfoil')&&(!no||no===String(p.num).replace(/^0+/,''));
-    out.push({lang:m[1],set,no,foil,yen:+m[3].replace(/,/g,''),cond:m[4]||'',stock:m[5]??'',hit});
+  const out=[],want=wanted(it),lines=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  // Hareruya search results place the EN title on its own line. The preceding
+  // product-title line can carry the collector number and foil marker.
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    const langMatch=line.match(/【(JP|EN|[A-Z]{2,3})】/);
+    if(!langMatch)continue;
+    const lang=langMatch[1];
+    const names=harNames(line);
+    if(!names.includes(want))continue;
+    const previous=lines[i-1]||'';
+    const productHeader=previous+' '+line;
+    const titleMatch=line.match(/》\s*(?:【[^】]*】)?\s*[\[［]([^\]］]+)[\]］]/);
+    const rawSet=(titleMatch?.[1]||'').trim();
+    const setKey=rawSet.toLowerCase();
+    const set=/^(the list|plst|pwシンボル付き再版)$/i.test(rawSet)?'plst':
+      (setKey==='clb-bf'||setKey==='clb-pre'?'clb':setKey);
+    const idMatch=productHeader.match(/[（(]([A-Za-z0-9-]+)[）)]/);
+    const rawId=idMatch?.[1]||'';
+    const numeric=rawId.match(/(?:^|-)(\d+)$/);
+    const no=set==='plst'&&/^[A-Za-z]+-\d+$/.test(rawId)?rawId:(numeric?numeric[1].replace(/^0+/,''):(/^\d+$/.test(rawId)?rawId.replace(/^0+/,''):''));
+    const foil=/foil|フォイル/i.test(productHeader);
+    let yen=0,cond='',stock='';
+    for(let j=i+1;j<Math.min(lines.length,i+6);j++){
+      if(/【(?:JP|EN|[A-Z]{2,3})】/.test(lines[j]))break;
+      const price=lines[j].match(/[¥￥]\s*([\d,]+)/);
+      if(price&&!yen)yen=Number(price[1].replace(/,/g,''));
+      const stockMatch=lines[j].match(/【\s*([A-Z]{1,4})\s+Stock\s*:\s*(\d+)\s*】/i);
+      if(stockMatch){cond=stockMatch[1].toUpperCase();stock=stockMatch[2];}
+    }
+    const normalizedNo=cleanCollector(no);
+    const hit=!!set&&!!no&&set===String(version.set||'').toLowerCase()&&
+      normalizedNo===cleanCollector(version.num)&&foil===(version.fin==='foil');
+    out.push({lang,set,no,foil,yen,cond,stock,hit,rawSet,rawId});
   }
-  return out.sort((a,b)=>b.hit-a.hit||a.yen-b.yen);
+  return out.sort((a,b)=>Number(b.hit)-Number(a.hit)||a.yen-b.yen);
 }
 // Picks a price only when it is clearly the same version and condition.
 function autoYen(it){
