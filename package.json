@@ -1,0 +1,11 @@
+{
+  "name": "mtg-peso-price-checker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scrape:hareruya": "node scripts/scrape-hareruya.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}
