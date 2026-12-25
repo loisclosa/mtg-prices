@@ -4,6 +4,7 @@
 // stock rows rendered by Hareruya's own search results.
 import { chromium } from 'playwright';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { parseHareruyaPrinting } from './hareruya-printing.mjs';
 
 const SEARCH_URL = 'https://www.hareruyamtg.com/en/products/search';
 const LAZY_URL = 'https://www.hareruyamtg.com/en/products/search/unisearch/lazy';
@@ -16,8 +17,7 @@ const BATCH_SIZE = 15;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const normalize = value => String(value || '').normalize('NFKC').toLowerCase()
-  .replace(/[’‘|| String(title).toLowerCase().includes('foil')`´]/g, "'").replace(/\s+/g, ' ').trim();
-
+  .replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
 const cards = (await readFile(WATCHLIST, 'utf8')).split(/\r?\n/)
   .map(line => line.trim()).filter(line => line && !line.startsWith('#'))
   .slice(0, MAX_CARDS);
@@ -53,23 +53,6 @@ async function loadScryfallSetCodes() {
   if (!response.ok) throw new Error('Scryfall set lookup returned HTTP ' + response.status);
   const payload = await response.json();
   return new Map((payload.data || []).map(set => [normalize(set.name), String(set.code).toLowerCase()]));
-}
-
-function setAndNumber(title, setCodes) {
-  const value = String(title || '');
-  // Hareruya titles commonly look like 【EN】(138)《Card Name》[Modern Horizons 2].
-  const collector = value.match(/^\s*(?:【[^】]*】)*\(([^)]+)\)/)?.[1]?.trim() || '';
-  const setName = value.match(/\[([^\]]+)\]/)?.[1]?.trim() || '';
-  const directSet = /^[A-Z0-9-]{2,12}$/i.test(setName) ? setName.toLowerCase() : '';
-  const prefixMatch = collector.match(/^([A-Z0-9]{2,8})[-_](.+)$/i);
-  const setCode = setCodes.get(normalize(setName)) || directSet || prefixMatch?.[1]?.toLowerCase() || '';
-  const number = prefixMatch && prefixMatch[1].toLowerCase() === setCode
-    ? prefixMatch[2] : collector;
-  return {
-    set_code: setCode,
-    set_name: setName,
-    collector_number: number.replace(/^0+(?=\d)/, '')
-  };
 }
 
 async function captureSearch(context, cardName) {
@@ -222,7 +205,7 @@ function buildListings(blocks, docs, cardName) {
     const productId = productIdFromHref(block.href);
     const doc = byId.get(productId) || {};
     const title = doc.product_name_en || block.title || doc.card_name || cardName;
-    const meta = setAndNumber(title, setCodes);
+    const meta = parseHareruyaPrinting(title, setCodes, printingAliases[productId]);
     const languageCode = String(doc.language || '').toUpperCase();
     const language = languageCode === '2' || languageCode === 'EN' || languageCode === 'ENGLISH' || /【EN】/i.test(block.title) || String(block.href).includes('lang=EN') ? 'EN' : 'UNKNOWN';
     if (language !== 'EN') continue;
@@ -232,7 +215,9 @@ function buildListings(blocks, docs, cardName) {
       set_code: meta.set_code,
       set_name: meta.set_name,
       collector_number: meta.collector_number,
-      foil: String(doc.foil_flg || '').toLowerCase() === '1' || String(title).toLowerCase().includes('foil'),
+      hareruya_identifier: meta.hareruya_identifier,
+      metadata_status: meta.metadata_status,
+      foil: typeof printingAliases[productId]?.foil === 'boolean' ? printingAliases[productId].foil : (String(doc.foil_flg || '').toLowerCase() === '1' || String(title).toLowerCase().includes('foil')),
       language,
       product_id: productId || String(doc.product || ''),
       image_url: doc.image_url || '',
@@ -266,6 +251,12 @@ function buildListings(blocks, docs, cardName) {
 }
 
 let setCodes = new Map();
+let printingAliases = {};
+try {
+  printingAliases = JSON.parse(await readFile('hareruya/printing-aliases.json', 'utf8'));
+} catch (error) {
+  console.warn('Printing alias registry unavailable:', error.message);
+}
 try {
   setCodes = await loadScryfallSetCodes();
   console.log('Loaded ' + setCodes.size + ' Scryfall set-name mappings.');

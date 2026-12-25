@@ -1,0 +1,10 @@
+{
+  "_comment": "Only add entries after comparing the Hareruya product with the exact Scryfall printing. Keys are Hareruya product IDs.",
+  "_example": {
+    "verified": true,
+    "set_code": "clb",
+    "collector_number": "4s",
+    "foil": true,
+    "notes": "Replace this example with a real product ID only after verification."
+  }
+}

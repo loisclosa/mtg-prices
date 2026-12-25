@@ -21,3 +21,12 @@ Hareruya importer remains available when no exact match is found.
 If Hareruya changes its search UI or blocks the request, the GitHub Actions
 run will show the error in its log. The workflow fails rather than publishing
 an empty feed over a previous successful one.
+
+
+## Printing identifier review
+
+The scraper preserves Hareruya's raw product identifier and title. If a title does not provide a reliable Scryfall set and collector number, the row is retained with `metadata_status: "needs_mapping"` and will not auto-match in the price checker.
+
+Verified product-specific mappings belong in `printing-aliases.json`, keyed by Hareruya product ID. Only entries with `verified: true` are applied. Do not add an alias based only on matching card names or artwork; compare the Hareruya product against the exact Scryfall printing first.
+
+Pull request validation uploads a short-lived `hareruya-scrape-diagnostics` artifact so unresolved product IDs can be reviewed before adding aliases.
