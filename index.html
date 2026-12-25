@@ -88,7 +88,11 @@ a{color:var(--acc)}
 </section>
 <section class="panel" id="hrun" hidden>
 <div class="top"><h2 style="font-size:1.1rem">Fill Hareruya prices</h2><button id="hx">Close</button></div>
-<div id="hset"><p class="mute" style="margin-top:4px">English cards only. Opens each card for you. Copy the page, come back and paste, and the next card opens by itself.</p>
+<div id="hall"><p style="margin-top:10px"><strong>All at once, from your Hareruya cart</strong></p>
+<p class="mute">Copy your card names, paste them into Hareruya’s card list page and add to cart. Then copy the whole cart page and paste it below. Adding to cart is not buying.</p>
+<div class="row"><button class="main" id="hnames">Copy card names</button><a href="https://www.hareruyamtg.com/en/cart" target="hareruya" rel="noopener" style="align-self:center">Open Hareruya cart</a></div>
+<label style="margin-top:10px">Paste the whole cart page here<textarea id="cbox" style="min-height:64px"></textarea></label></div>
+<div id="hset"><p style="margin-top:16px"><strong>One by one, for an exact version</strong></p><p class="mute">English cards only. Opens each card for you. Copy the page, come back and paste, and the next card opens by itself.</p>
 <div class="row"><div><label>Skip cards under (₱)<input id="hmin" type="number" inputmode="decimal" min="0" step="50"></label></div><button class="main" id="hstart">Start</button></div></div>
 <div id="hgo" hidden><p style="margin-top:8px"><strong id="hname"></strong></p><p class="mute" id="hver"></p>
 <div class="row"><button class="main" id="hopen">Open on Hareruya</button><button id="hskip">Skip</button></div>
@@ -250,12 +254,52 @@ function autoYen(it){
   const L=parseHar(it.har,it).filter(x=>x.hit&&(x.cond?x.cond.replace(/[+-]/g,'')===want:it.cond==='NM'));
   return L.length&&new Set(L.map(x=>x.yen)).size===1?L[0]:null;
 }
+// Reads a Hareruya cart page: 【EN/NM】(CLB-004)《Card》[SET] ... ¥1,500
+function parseCart(text){
+  const out=[],re=/【\s*([A-Z]{2,3})\s*[\/／]\s*([A-Z]{1,4})\s*[+-]?\s*】([^《]{0,80})《([^》]+)》\s*(?:[\[［]([^\]］]*)[\]］])?([^《【]{0,200}?)(?:[¥￥]\s*([\d,]+)|([\d,]+)\s*円)/g;let m;
+  while(m=re.exec(text)){
+    const raw=(m[5]||'').trim(),list=/PW\s*symbol|PW\s*シンボル|プレインズウォーカー|^the list$|^plst$/i.test(raw);
+    out.push({lang:m[1],cond:m[2],foil:/foil/i.test(m[3]),etched:/etched|エッチ/i.test(m[3]),names:m[4].toLowerCase().split('/').map(x=>x.trim()),
+      no:clean((m[3].match(/[(（]([^)）]+)[)）]/)||[])[1]),set:list?'plst':raw.toLowerCase(),setText:list?'The List':raw,yen:+(m[7]||m[8]).replace(/,/g,'')});
+  }
+  return out;
+}
+const clean=n=>String(n||'').toLowerCase().replace(/(^|-)0+(?=\d)/g,'$1');
+function cartVersions(it,x){
+  return it.prints.filter(p=>p.set===x.set&&(x.etched?p.fin==='etched':x.foil?p.fin==='foil':p.fin==='nonfoil')&&(!x.no||clean(p.num)===x.no));
+}
+$('hnames').onclick=async()=>{
+  const t=[...new Set(S.items.map(i=>i.name.split(' // ')[0]))].map(n=>'1 '+n).join('\n');
+  try{await navigator.clipboard.writeText(t);$('hmsg').textContent='Card names copied. Paste them into Hareruya’s card list page.'}
+  catch(e){$('hmsg').textContent='Could not copy on this browser. Type the names in by hand.'}
+};
+$('cbox').oninput=e=>{
+  const t=e.target.value;if(!t.trim())return;e.target.value='';
+  const all=parseCart(t);
+  if(!all.length){$('hmsg').textContent='No cart prices found in that. On the Hareruya cart page, press Ctrl+A then Ctrl+C, and turn off page translation first.';return}
+  const want={NM:'NM',LP:'SP',MP:'MP',HP:'HP'},done=[],other=[],missing=[];
+  for(const it of S.items){
+    const n=it.name.split(' // ')[0].toLowerCase(),found=all.filter(x=>x.lang==='EN'&&x.names.includes(n));
+    if(!found.length){missing.push(it.name);continue}
+    let hit=null;
+    for(const x of found){
+      if(want[it.cond]!==x.cond)continue;
+      const v=cartVersions(it,x),same=v.find(p=>p.key===it.key);
+      if(same){hit={x,p:same};break}
+      if(!it.picked&&v.length===1&&!hit)hit={x,p:v[0]};
+    }
+    if(hit){it.key!==hit.p.key&&(it.mid='');it.key=hit.p.key;it.picked=true;it.yen=String(hit.x.yen);done.push(it.name)}
+    else{const x=found[0];other.push(`${it.name}: Hareruya has ${x.setText||'another version'}${x.no?' #'+x.no.toUpperCase():''}${x.foil?' foil':''} ${x.cond} at ¥${x.yen.toLocaleString('en-PH')}`)}
+  }
+  $('hmsg').innerHTML=[`Filled ${done.length} of ${S.items.length} cards.`,other.length?'<br><strong>Not filled, version or condition is different:</strong><br>'+other.map(esc).join('<br>'):'',missing.length?'<br><strong>Not in the cart, likely sold out:</strong> '+esc(missing.join(', ')):''].join('');
+  save();draw();
+};
 const harUrl=it=>'https://www.hareruyamtg.com/en/products/search?product='+encodeURIComponent(it.name.split(' // ')[0]);
 let hq=[],hn=0;
 const hcur=()=>S.items.find(i=>i.id===hq[0]);
 function hshow(){
   while(hq.length&&!hcur())hq.shift();
-  const it=hcur();$('hset').hidden=!!it;$('hgo').hidden=!it;$('hbox').value='';if(!it)return;
+  const it=hcur();$('hset').hidden=$('hall').hidden=!!it;$('hgo').hidden=!it;$('hbox').value='';if(!it)return;
   const p=chosen(it);$('hname').textContent=`${hn-hq.length+1} of ${hn}: ${it.name}`;
   $('hver').textContent=label(p)+(it.picked?'':' (cheapest version, not picked by you yet)');
 }
