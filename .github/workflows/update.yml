@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   push:
-    branches: [main, feature/hareruya-daily-scraper]
+    branches: [main]
   schedule:
     - cron: "17 21 * * *" # 5:17 AM in Manila time
 
@@ -14,14 +14,11 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages-${{ github.ref }}
-
 jobs:
-  validate-hareruya:
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/feature/hareruya-daily-scraper') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
+  validate:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -29,39 +26,21 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Playwright
-        run: npm install --no-save --no-package-lock playwright@1.66.1
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Run scraper unit tests
+      # These tests use Node's built-in test runner and do not need Playwright,
+      # Chromium, or a live Hareruya scrape.
+      - name: Run unit tests
         run: npm test
 
       - name: Validate scraper syntax
         run: node --check scripts/scrape-hareruya.mjs
 
-      - name: Test Hareruya scrape (no Pages deployment)
-        run: node scripts/scrape-hareruya.mjs
-        env:
-          HARERUYA_MAX_CARDS: 100
-          HARERUYA_MAX_LISTINGS: 100
-          HARERUYA_DELAY_MS: 1800
-
-      - name: Verify exact-printing metadata
-        run: node scripts/validate-hareruya-feed.mjs
-
-      - name: Upload Hareruya scrape for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: hareruya-scrape-diagnostics
-          path: hareruya/prices.json
-          retention-days: 7
-
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    concurrency:
+      group: github-pages
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -78,16 +57,28 @@ jobs:
           key: mid-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: mid-
 
-      - run: node update-mid.mjs
+      - name: Update ManaBox reference prices
+        run: node update-mid.mjs
 
       - name: Install Playwright
-        run: npm install --no-save --no-package-lock playwright@1.66.1
+        run: npm install --no-save --no-package-lock --prefer-offline --no-audit --no-fund playwright@1.66.1
+
+      - name: Cache Playwright browser
+        uses: actions/cache@v6
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-1.66.1-${{ runner.os }}
 
       - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Validate scraper syntax
         run: node --check scripts/scrape-hareruya.mjs
+
+      - name: Run scraper unit tests
+        run: npm test
 
       - name: Scrape Hareruya watchlist
         run: node scripts/scrape-hareruya.mjs
