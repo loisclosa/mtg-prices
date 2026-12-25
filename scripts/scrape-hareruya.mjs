@@ -16,7 +16,7 @@ const BATCH_SIZE = 15;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const normalize = value => String(value || '').normalize('NFKC').toLowerCase()
-  .replace(/[’‘\`´]/g, "'").replace(/\s+/g, ' ').trim();
+  .replace(/[’‘|| String(title).toLowerCase().includes('foil')`´]/g, "'").replace(/\s+/g, ' ').trim();
 
 const cards = (await readFile(WATCHLIST, 'utf8')).split(/\r?\n/)
   .map(line => line.trim()).filter(line => line && !line.startsWith('#'))
