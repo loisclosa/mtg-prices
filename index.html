@@ -306,7 +306,7 @@ function verdict(it){
 }
 const parseHar=(text,it,version=chosen(it))=>parseAll(text,it,version).filter(x=>x.lang==='EN');
 function parseAll(text,it,version=chosen(it)){
-  const out=[],want=wanted(it),lines=String(text||'').split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+  const out=[],want=wanted(it),lines=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   // Hareruya search results place the EN title on its own line. The preceding
   // product-title line can carry the collector number and foil marker.
   for(let i=0;i<lines.length;i++){
@@ -318,22 +318,22 @@ function parseAll(text,it,version=chosen(it)){
     if(!names.includes(want))continue;
     const previous=lines[i-1]||'';
     const productHeader=previous+' '+line;
-    const titleMatch=line.match(/》\\s*(?:【[^】]*】)?\\s*[\\[［]([^\\]］]+)[\\]］]/);
+    const titleMatch=line.match(/》\s*(?:【[^】]*】)?\s*[\[［]([^\]］]+)[\]］]/);
     const rawSet=(titleMatch?.[1]||'').trim();
     const setKey=rawSet.toLowerCase();
-    const set= /^(the list|plst|pwシンボル付き再版)$/i.test(rawSet)?'plst':
+    const set=/^(the list|plst|pwシンボル付き再版)$/i.test(rawSet)?'plst':
       (setKey==='clb-bf'||setKey==='clb-pre'?'clb':setKey);
     const idMatch=productHeader.match(/[（(]([A-Za-z0-9-]+)[）)]/);
     const rawId=idMatch?.[1]||'';
-    const numeric=rawId.match(/(?:^|-)(\\d+)$/);
-    const no=numeric?numeric[1].replace(/^0+/,''):(/^\\d+$/.test(rawId)?rawId.replace(/^0+/,''):'');
+    const numeric=rawId.match(/(?:^|-)(\d+)$/);
+    const no=numeric?numeric[1].replace(/^0+/,''):(/^\d+$/.test(rawId)?rawId.replace(/^0+/,''):'');
     const foil=/foil|フォイル/i.test(productHeader);
     let yen=0,cond='',stock='';
     for(let j=i+1;j<Math.min(lines.length,i+6);j++){
       if(/【(?:JP|EN|[A-Z]{2,3})】/.test(lines[j]))break;
-      const price=lines[j].match(/[¥￥]\\s*([\\d,]+)/);
+      const price=lines[j].match(/[¥￥]\s*([\d,]+)/);
       if(price&&!yen)yen=Number(price[1].replace(/,/g,''));
-      const stockMatch=lines[j].match(/【\\s*([A-Z]{1,4})\\s+Stock\\s*:\\s*(\\d+)\\s*】/i);
+      const stockMatch=lines[j].match(/【\s*([A-Z]{1,4})\s+Stock\s*:\s*(\d+)\s*】/i);
       if(stockMatch){cond=stockMatch[1].toUpperCase();stock=stockMatch[2];}
     }
     const normalizedNo=cleanCollector(no);
