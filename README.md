@@ -55,7 +55,7 @@ Prices are a guide only. Shipping and customs are not included, and the conditio
 
 ## Privacy
 
-Your lists, basket and rates are saved only in your own browser. They are not uploaded here, and they do not sync between devices. Clearing your browser data deletes them.
+Your browser-saved lists, basket and rates stay in your own browser; they are not uploaded or synced between devices. The separate `hareruya/watchlist.txt` file is part of this public repository, so its card names are visible to anyone. Do not put private collection notes or personal information in that file.
 
 ## Files
 
