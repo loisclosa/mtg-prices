@@ -2,9 +2,9 @@
 // supports them; retain ambiguous identifiers for explicit, reviewed aliases.
 export function parseHareruyaPrinting(title, setCodes = new Map(), alias = null) {
   const value = String(title || '').normalize('NFKC');
-  const brackets = [...value.matchAll(/\\[([^\\]]+)\\]/g)].map(match => match[1].trim());
+  const brackets = [...value.matchAll(/\[([^\]]+)\]/g)].map(match => match[1].trim());
   const setName = brackets.at(-1) || '';
-  const collector = value.match(/^\\s*(?:【[^】]*】)*\\(([^)]+)\\)/)?.[1]?.trim() || '';
+  const collector = value.match(/^\s*(?:【[^】]*】)*\(([^)]+)\)/)?.[1]?.trim() || '';
   const identifier = collector || [...brackets].reverse().find(part => /^[A-Z0-9]{2,8}[-_][A-Z0-9]+$/i.test(part)) || '';
   const mappedSet = setCodes.get(String(setName).normalize('NFKC').toLowerCase()) || '';
   const directSet = /^[A-Z0-9]{2,8}$/i.test(setName) ? setName.toLowerCase() : '';
@@ -23,7 +23,7 @@ export function parseHareruyaPrinting(title, setCodes = new Map(), alias = null)
   return {
     set_code,
     set_name: setName,
-    collector_number: collector_number.replace(/^0+(?=\\d)/, ''),
+    collector_number: collector_number.replace(/^0+(?=\d)/, ''),
     hareruya_identifier: identifier,
     metadata_status: set_code && collector_number ? 'exact' : 'needs_mapping'
   };
