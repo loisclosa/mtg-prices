@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MTG Peso Price Checker</title>
+<style>
+:root{--bg:#f3f5f2;--card:#fff;--ink:#17211c;--mute:#5b6861;--line:#d5dcd7;--acc:#1f6b4a;--good:#1a6b3c;--goodbg:#dff2e6;--ok:#7a5200;--okbg:#fbeecb;--bad:#a3261d;--badbg:#fbe1de}
+@media(prefers-color-scheme:dark){:root{--bg:#121714;--card:#1b221e;--ink:#e8eeea;--mute:#9daba3;--line:#334039;--acc:#58b88a;--good:#86dba8;--goodbg:#173625;--ok:#f0c766;--okbg:#3a2e10;--bad:#ff9f96;--badbg:#431c19}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p{margin:0}.mute{color:var(--mute);font-size:.875rem}
+.panel,.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:14px}
+label{display:block;font-size:.875rem;color:var(--mute)}
+textarea,input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px;margin-top:4px}
+textarea{min-height:120px;resize:vertical}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:9px 14px;cursor:pointer}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
+.row>div{flex:1 1 150px}
+.item{display:grid;grid-template-columns:104px 1fr;gap:14px}
+.item>img{width:104px;border-radius:6px;display:block}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.top h2{font-size:1.1rem;margin:0}
+.top button{padding:3px 9px;font-size:.85rem}
+.price{font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums}
+.verdict{border-radius:7px;padding:8px 10px;margin-top:10px;font-weight:600}
+.good{color:var(--good);background:var(--goodbg)}.okay{color:var(--ok);background:var(--okbg)}.bad{color:var(--bad);background:var(--badbg)}
+details{grid-column:1/-1}summary{cursor:pointer;color:var(--acc)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;align-items:end}.pickme{color:var(--acc);font-weight:600;margin:4px 0}
+.cmp{grid-column:1/-1;display:grid;gap:6px}
+.line{display:grid;grid-template-columns:88px minmax(0,1fr) 98px;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:52px}
+.line b{font-size:.9rem;font-weight:600}.line input{margin:0;padding:7px;appearance:textfield;-moz-appearance:textfield}.line input::-webkit-inner-spin-button,.line input::-webkit-outer-spin-button{appearance:none;margin:0}.line .out{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.line .out small{display:block;font-weight:400;color:var(--mute);font-size:.78rem}
+.line.best{border-color:var(--good);background:var(--goodbg)}.line.best .out small{color:var(--good);font-weight:600}
+.unit{display:flex;align-items:center;gap:6px}.opts{display:grid;gap:6px;margin-top:8px}.opts button{text-align:left;font-size:.88rem;display:flex;justify-content:space-between;gap:10px}
+.opts button b{white-space:nowrap}.opts .hit{border-color:var(--acc)}.item textarea{min-height:70px}
+.prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px;margin-top:10px}
+.prints button{text-align:left;padding:8px;font-size:.82rem}
+.prints button[aria-pressed=true]{outline:2px solid var(--acc)}
+.prints img{width:100%;border-radius:6px;display:block;aspect-ratio:488/680;object-fit:cover;margin-bottom:6px}
+.prints b{display:block;font-size:1rem}
+a{color:var(--acc)}
+#total{font-weight:600}
+@media(max-width:480px){.item{grid-template-columns:76px 1fr}.item>img{width:76px}.prints{grid-template-columns:1fr 1fr}}
+.wrap{max-width:920px;margin:0 auto}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:10px}
+#basket,#saved{background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column}
+#basket h2,#saved h2{font-size:1.1rem;margin:0}.bhead{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+#blist{overflow:auto;padding:0 14px;flex:1}.bl{padding:12px 0;border-bottom:1px solid var(--line)}.bl:last-child{border:0}
+.bl .r{display:flex;justify-content:space-between;gap:10px;align-items:center}.bl b{font-variant-numeric:tabular-nums}
+.bl .r+.mute{margin:2px 0 8px}.qty{display:flex;align-items:center;gap:8px}.qty button,.bl .x{padding:4px 11px;min-height:36px}
+.bfoot{padding:12px 14px;border-top:1px solid var(--line)}.bfoot .big{display:flex;justify-content:space-between;font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums}
+.bfoot .row{margin-top:10px}.bfoot .row button{flex:1}
+.sform{padding:12px 14px;border-bottom:1px solid var(--line)}.sform button{width:100%;margin-top:8px}
+#slist{overflow:auto;flex:1;padding:8px}.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;border-radius:8px}.sl.on{background:var(--goodbg)}
+.sl button{border:0;background:none;padding:9px 8px;min-height:44px}.sl .o{text-align:left;overflow-wrap:anywhere}.sl .o small{display:block;color:var(--mute)}.sl .d{color:var(--mute);font-size:.85rem}
+#bbar{display:none}
+@media(min-width:1000px){.wrap{max-width:1440px;display:grid;grid-template-columns:clamp(215px,18vw,250px) minmax(0,1fr) clamp(290px,26vw,350px);gap:4px;align-items:start}.wrap main{margin:0;max-width:none;width:100%}#basket{position:sticky;top:20px;margin:20px 16px 20px 0;border-radius:10px;max-height:calc(100vh - 40px)}#saved{position:sticky;top:20px;margin:20px 0 20px 16px;border-radius:10px;max-height:calc(100vh - 40px)}#bclose,#sclose,#sbtn{display:none}}
+@media(max-width:999px){main{padding-bottom:110px}#bbar{display:flex;justify-content:space-between;position:fixed;left:0;right:0;bottom:0;z-index:5;border-radius:0;border-width:1px 0 0;padding:15px 18px calc(15px + env(safe-area-inset-bottom));background:var(--acc);color:var(--bg);font-weight:600}
+#basket,#saved{position:fixed;left:0;right:0;bottom:0;z-index:10;max-height:85vh;border-radius:14px 14px 0 0;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);visibility:hidden;transform:translateY(100%);transition:transform .2s,visibility .2s}
+#basket.open,#saved.open{visibility:visible;transform:none}.bfoot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){#basket,#saved{transition:none}}
+</style>
+</head>
+<body><div class="wrap">
+<aside id="saved" aria-label="Saved lists"><div class="bhead"><h2>Saved lists</h2><button id="sclose">Close</button></div><div class="sform" id="sform"></div><div id="slist"></div></aside>
+<main>
+<div class="top"><h1>MTG Peso Price Checker</h1><button id="sbtn" style="white-space:nowrap">Saved lists</button></div>
+<p class="mute">Compare TCGplayer, ManaBox Mid, Hareruya and a face-to-face price side by side, in pesos. TCGplayer market prices come from Scryfall once a day.</p>
+<section class="panel">
+<label>New list, one card per line. Get prices replaces the cards below.
+<textarea id="list" placeholder="Sol Ring&#10;2 Lightning Bolt&#10;1 Arcane Signet (CMM) 367"></textarea></label>
+<div class="row">
+<div><label>Dollar rate (x50 = 50)<input id="rate" type="number" inputmode="decimal" min="1" step="0.01"></label></div>
+<div><label>Hareruya yen rate (x.45 = 0.45)<input id="yrate" type="number" inputmode="decimal" min="0.01" step="0.01"></label></div>
+<div><label>OK to pay above cheapest (%)<input id="tol" type="number" inputmode="decimal" min="0" step="1"></label></div>
+<button class="main" id="add">Get prices</button><button id="more" hidden>Add to this list</button><button id="refresh">Refresh all</button>
+</div>
+<p class="mute" id="ratenote" style="margin-top:8px"></p>
+<p class="mute" id="midnote" style="margin-top:4px"></p>
+<details style="margin-top:8px"><summary>Condition percentages</summary><p class="mute" style="margin-top:6px">How much of the Near Mint price each condition is worth. These are starting guesses, so change them to match your group.</p><div class="row" id="conds"></div></details>
+<p id="status" role="status" style="margin-top:8px"></p>
+</section>
+<p id="total" style="margin-top:16px"></p>
+<div id="items"></div>
+</main>
+<aside id="basket" aria-label="Basket"><div class="bhead"><h2>Basket</h2><button id="bclose">Close</button></div><div id="blist"></div>
+<div class="bfoot"><div class="big"><span>Total</span><span id="btotal"></span></div><p class="mute" id="bnote"></p><div class="row"><button id="bcopy">Copy list</button><button id="bclear">Clear</button></div><p class="mute" id="bmsg" role="status"></p></div></aside></div>
+<button id="bbar" aria-expanded="false"><span id="bbarn"></span><span id="bbart"></span></button>
+<script>
+const $=id=>document.getElementById(id), KEY='mtgPesoV2';
+let S={items:[],basket:[],lists:[],cur:null,rate:50,yrate:.45,tol:10,fx:64.23,yfx:.397,cond:{NM:100,LP:90,MP:75,HP:50,DMG:35}};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+for(const it of S.items){it.yen=it.yen||'';it.har=it.har||''}
+const slim=L=>L.map(it=>({...it,har:'',prints:[it.prints.find(p=>p.key===it.key)||it.prints[0]]}));
+const curList=()=>S.lists.find(l=>l.id===S.cur);
+const save=()=>{const c=curList();if(c)c.items=slim(S.items);try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){$('status').textContent='This device is out of space for saving. Delete an old saved list.';return false}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const peso=n=>'₱'+n.toLocaleString('en-PH',{minimumFractionDigits:n<100?2:0,maximumFractionDigits:n<100?2:0});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let last=0;
+async function api(url){
+  const gap=600-(Date.now()-last); if(gap>0)await wait(gap); last=Date.now();
+  const r=await fetch(url,{headers:{Accept:'application/json'}});
+  if(r.status===404)return null;
+  if(!r.ok)throw Error(r.status===429?'Too many lookups. Wait a minute, then try again.':'Price service error '+r.status);
+  return r.json();
+}
+function parse(line){
+  let t=line.trim(); if(!t||/^(deck|sideboard|commander|\/\/)/i.test(t)&&!/^commander'?s? /i.test(t))return null;
+  let qty=1,m=t.match(/^(\d+)x?\s+(.+)/i); if(m){qty=Math.max(1,+m[1]);t=m[2]}
+  const foil=/\*F\*/i.test(t); t=t.replace(/\*[A-Z]\*/gi,'').trim();
+  let set='',num='';m=t.match(/^(.*?)\s*[\(\[]([A-Za-z0-9]{2,6})[\)\]]\s*(\S+)?$/);
+  if(m){t=m[1];set=m[2].toLowerCase();num=m[3]||''}
+  return{name:t.replace(/"/g,''),qty,set,num,foil};
+}
+const midFiles={};let midMeta=null;
+const grab=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
+const midReady=location.protocol.startsWith('http')?grab('mid/meta.json').then(m=>{midMeta=m},()=>{}):Promise.resolve();
+const midFile=n=>midFiles[n]??=grab(`mid/${n}.json?v=${encodeURIComponent(midMeta.updated)}`).catch(()=>{delete midFiles[n];return{}});
+async function addMids(list){
+  await midReady;if(!midMeta)return;
+  await Promise.all(list.map(async p=>{if(!p.pid)return;const m=(await midFile(Math.floor(p.pid/5000)))[p.pid];
+    if(m)p.mid=(p.fin==='nonfoil'?m[0]:p.fin==='etched'?m[1]??m[0]:m[1])||null}));
+}
+async function prints(name){
+  const u=n=>'https://api.scryfall.com/cards/search?unique=prints&order=released&q='+encodeURIComponent('!"'+n+'" game:paper');
+  let d=await api(u(name));
+  if(!d){const f=await api('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(name));if(!f)return null;name=f.name;d=await api(u(name));if(!d)return null}
+  let cards=d.data,p=1;while(d.has_more&&p++<5){d=await api(d.next_page);if(!d)break;cards=cards.concat(d.data)}
+  const out=[];
+  for(const c of cards){
+    if(c.oversized)continue;
+    const tags=[];
+    if(c.border_color==='borderless')tags.push('Borderless');
+    if((c.frame_effects||[]).includes('showcase'))tags.push('Showcase');
+    if((c.frame_effects||[]).includes('extendedart'))tags.push('Extended art');
+    if(c.frame==='1997'||c.frame==='1993')tags.push('Old frame');
+    if(c.promo)tags.push('Promo');
+    const illegal=c.set_type==='memorabilia'||c.border_color==='gold'; if(illegal)tags.push('Not tournament legal');
+    const img=(c.image_uris||(c.card_faces&&c.card_faces[0].image_uris)||{}).normal||'';
+    for(const [fin,k] of [['nonfoil','usd'],['foil','usd_foil'],['etched','usd_etched']]){
+      if(!(c.finishes||[]).includes(fin))continue;
+      const v=parseFloat(c.prices&&c.prices[k]);
+      out.push({key:c.id+fin,set:c.set,setName:c.set_name,num:c.collector_number,pid:(fin==='etched'?c.tcgplayer_etched_id:c.tcgplayer_id)||null,fin,tags,illegal,img,usd:v>0?v:null,url:(c.purchase_uris||{}).tcgplayer||c.scryfall_uri});
+    }
+  }
+  await addMids(out);
+  out.sort((a,b)=>(a.usd??1e9)-(b.usd??1e9));
+  return{name:cards[0].name,prints:out};
+}
+const chosen=it=>it.prints.find(p=>p.key===it.key)||it.prints[0];
+function pick(r,w){
+  const P=r.prints, inSet=P.filter(p=>w.set&&p.set===w.set&&(!w.num||p.num===w.num));
+  const pool=inSet.length?inSet:P;
+  return(pool.find(p=>p.usd&&!p.illegal&&(!w.foil||p.fin!=='nonfoil'))||pool.find(p=>!p.illegal)||pool[0]).key;
+}
+let busy=false;
+async function run(work){
+  if(busy)return;busy=true;$('add').disabled=$('more').disabled=$('refresh').disabled=true;drawSaved();
+  try{await work()}catch(e){$('status').textContent=e instanceof TypeError?'Could not reach the price service. Check your internet connection.':e.message}
+  busy=false;$('add').disabled=$('more').disabled=$('refresh').disabled=false;save();draw();
+}
+function stash(){
+  if(!S.items.length||curList())return;
+  S.lists=S.lists.filter(l=>!l.auto);
+  S.lists.unshift({id:'a'+Date.now(),name:'Last unsaved list',auto:true,at:Date.now(),items:slim(S.items)});
+}
+const lookup=fresh=>run(async()=>{
+  const lines=$('list').value.split('\n').filter(l=>parse(l)),missed=[];
+  if(!lines.length){$('status').textContent='Type at least one card name first.';return}
+  for(let i=0;i<lines.length;i++){
+    const w=parse(lines[i]);$('status').textContent=`Looking up ${i+1} of ${lines.length}: ${w.name}`;
+    const r=await prints(w.name);
+    if(!r||!r.prints.length){missed.push(lines[i]);continue}
+    if(fresh){stash();S.items=[];S.cur=null;fresh=false}
+    S.items.push({id:Date.now()+'-'+i,name:r.name,qty:w.qty,ask:'',mid:'',yen:'',har:'',cond:'NM',picked:!!w.set||r.prints.length===1,key:pick(r,w),prints:r.prints,at:Date.now()});
+    $('list').value=missed.concat(lines.slice(i+1)).join('\n');draw();save();
+  }
+  $('list').value=missed.join('\n');
+  $('status').textContent=missed.length?'Not found, check the spelling: '+missed.join(', '):'Done.';
+});
+$('add').onclick=()=>lookup(true);$('more').onclick=()=>lookup(false);
+const refresh=()=>run(async()=>{
+  for(let i=0;i<S.items.length;i++){const it=S.items[i];$('status').textContent=`Refreshing ${i+1} of ${S.items.length}: ${it.name}`;
+    const r=await prints(it.name);if(r&&r.prints.length){it.prints=r.prints;it.at=Date.now()}}
+  $('status').textContent=S.items.length?'Prices refreshed.':'Your list is empty.';
+});
+$('refresh').onclick=refresh;
+const label=p=>`${p.setName} #${p.num}${p.fin==='nonfoil'?'':' · '+p.fin}${p.tags.length?' · '+p.tags.join(', '):''}`;
+const NAMES={NM:'Near Mint',LP:'Lightly Played',MP:'Moderately Played',HP:'Heavily Played',DMG:'Damaged'};
+const cut=it=>S.cond[it.cond]/100, num=v=>{const n=parseFloat(v);return n>0?n:null};
+const yr=n=>'x'+String(+n.toFixed(3)).replace(/^0/,'');
+function vals(it){const u=chosen(it).usd,m=num(it.mid)||chosen(it).mid,y=num(it.yen);
+  return{tcg:u?u*S.rate*cut(it):null,mid:m?m*S.rate*cut(it):null,yen:y?y*S.yrate:null,ask:num(it.ask)}}
+const LABEL={tcg:'TCG market',mid:'ManaBox Mid',yen:'Hareruya',ask:'Face to face'};
+const cheapest=v=>Object.keys(v).filter(k=>v[k]).sort((a,b)=>v[a]-v[b])[0];
+function outs(it){const v=vals(it),best=cheapest(v),n=Object.values(v).filter(Boolean).length,o={};
+  const c=S.cond[it.cond]!==100?` x${S.cond[it.cond]}%`:'';
+  for(const k in v){const how=k==='yen'?yr(S.yrate):k==='ask'?'':'x'+S.rate+c;
+    o[k]=v[k]?peso(v[k])+`<small>${k===best&&n>1?'Cheapest'+(how?' · '+how:''):how}</small>`:'<small>'+(k==='tcg'?'No price':'Not added')+'</small>'}
+  return{o,best:n>1?best:null}}
+function verdict(it){
+  const v=vals(it),a=v.ask;if(!a)return'';
+  const refs=['tcg','mid','yen'].filter(k=>v[k]);if(!refs.length)return'<div class="verdict okay">Add another price to compare with.</div>';
+  const low=refs.sort((x,y)=>v[x]-v[y])[0],d=(a/v[low]-1)*100,diff=peso(Math.abs(a-v[low])),pct=Math.abs(d).toFixed(0)+'%';
+  const [c,t]=Math.abs(d)<1?['good','Same as the cheapest, '+LABEL[low]]:d<0?['good',`Good price: ${diff} (${pct}) below ${LABEL[low]}`]:d<=S.tol?['okay',`Fair: ${diff} (${pct}) above ${LABEL[low]}`]:['bad',`Overpriced: ${diff} (${pct}) above ${LABEL[low]}`];
+  const eff=refs.map(k=>`${LABEL[k]} ${k==='yen'?yr(a/v.yen*S.yrate):'x'+(a/v[k]*S.rate).toFixed(1)}`).join(' · ');
+  return`<div class="verdict ${c}">${t}<br><span style="font-weight:400">Seller’s price works out to: ${eff}</span></div>`;
+}
+function parseHar(text,it){
+  const out=[],p=chosen(it),want=it.name.split(' // ')[0].toLowerCase(),re=/【(JP|EN|[A-Z]{2,3})】([^¥￥]{1,260}?)[¥￥]\s*([\d,]+)(?:\s*【([A-Z+-]{1,4})[^:：】]*[:：]\s*(\d+)】)?/g;let m;
+  while(m=re.exec(text)){
+    const t=m[2],n=(t.match(/《([^》]+)》/)||[])[1]||'';if(!n.toLowerCase().includes(want))continue;
+    const foil=/foil/i.test(t.split('《')[0]),set=((t.match(/》\s*(?:【[^】]*】)?\s*\[([^\]]+)\]/)||[])[1]||'').trim(),no=((t.match(/\((\d+)\)/)||[])[1]||'').replace(/^0+/,'');
+    const hit=set.toLowerCase()===p.set&&foil===(p.fin!=='nonfoil')&&(!no||no===String(p.num).replace(/^0+/,''));
+    out.push({lang:m[1],set,no,foil,yen:+m[3].replace(/,/g,''),cond:m[4]||'',stock:m[5]??'',hit});
+  }
+  return out.sort((a,b)=>b.hit-a.hit||a.yen-b.yen);
+}
+function options(it){
+  if(!it.har)return'';const L=parseHar(it.har,it);
+  if(!L.length)return'<p class="mute" style="margin-top:8px">No prices found for this card. Copy the whole Hareruya results page, then paste again.</p>';
+  const h=L.filter(x=>x.hit).length;
+  return`<p class="mute" style="margin-top:8px">${h?'Outlined ones match the version you picked. Tap the right language.':'None match the version you picked, so check the set before you tap.'}</p><div class="opts">${L.map(x=>`<button data-act="har" data-yen="${x.yen}" class="${x.hit?'hit':''}"><span>${esc(x.lang)} · ${esc(x.set)}${x.no?' #'+esc(x.no):''}${x.foil?' · foil':''}${x.cond?' · '+esc(x.cond):''}${x.stock!==''?` · ${+x.stock?x.stock+' in stock':'sold out'}`:''}</span><b>¥${x.yen.toLocaleString('en-PH')} = ${peso(x.yen*S.yrate)}</b></button>`).join('')}</div>`;
+}
+const payOpts=it=>{const v=vals(it),d=v.ask?'ask':cheapest(v);return Object.keys(LABEL).filter(k=>v[k]).map(k=>`<option value="${k}" ${k===d?'selected':''}>${LABEL[k]} · ${peso(v[k])}</option>`).join('')||'<option value="">Add a price first</option>'};
+const COND=l=>NAMES[l.cond]||l.cond;
+function drawBasket(){
+  const B=S.basket,n=B.reduce((t,l)=>t+l.qty,0),sum=B.reduce((t,l)=>t+l.unit*l.qty,0);
+  $('blist').innerHTML=B.length?B.map((l,i)=>`<div class="bl"><div class="r"><strong>${esc(l.name)}</strong><b>${peso(l.unit*l.qty)}</b></div><p class="mute">${esc(l.set)}<br>${esc(COND(l))}${l.fin==='nonfoil'?'':' · '+esc(l.fin)} · ${LABEL[l.src]} ${peso(l.unit)}${l.qty>1?' each':''}</p><div class="r"><span class="qty"><button data-b="-" data-i="${i}" aria-label="One less ${esc(l.name)}" ${l.qty<2?'disabled':''}>−</button>${l.qty}<button data-b="+" data-i="${i}" aria-label="One more ${esc(l.name)}">+</button></span><button class="x" data-b="x" data-i="${i}" aria-label="Remove ${esc(l.name)} from basket">Remove</button></div></div>`).join(''):'<p class="mute" style="padding:16px 0">Nothing here yet. Tap “Add to basket” on a card.</p>';
+  $('btotal').textContent=peso(sum);
+  const ref=B.length&&B.every(l=>l.tcg)?B.reduce((t,l)=>t+l.tcg*l.qty,0):0,d=sum-ref;
+  $('bnote').textContent=n?`${n} card${n>1?'s':''}`+(ref&&B.some(l=>l.src!=='tcg')?` · TCG market total ${peso(ref)}${Math.abs(d)<1?'':`, so this is ${peso(Math.abs(d))} ${d<0?'less':'more'}`}`:''):'';
+  $('bbarn').textContent=`Basket · ${n} card${n===1?'':'s'}`;$('bbart').textContent=peso(sum);
+  $('bcopy').disabled=$('bclear').disabled=!B.length;$('bclear').textContent='Clear';
+}
+function addBasket(it,src){
+  const p=chosen(it),v=vals(it);if(!v[src])return false;
+  const l={key:p.key,name:it.name,set:`${p.setName} #${p.num}`,fin:p.fin,cond:it.cond,src,unit:Math.round(v[src]*100)/100,tcg:v.tcg,qty:it.qty};
+  const old=S.basket.find(x=>x.key===l.key&&x.cond===l.cond&&x.src===l.src&&x.unit===l.unit);
+  old?old.qty+=l.qty:S.basket.push(l);save();drawBasket();return true;
+}
+$('blist').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;const i=+b.dataset.i,l=S.basket[i];
+  if(b.dataset.b==='x')S.basket.splice(i,1);else l.qty=Math.max(1,l.qty+(b.dataset.b==='+'?1:-1));save();drawBasket()};
+$('bclear').onclick=()=>{if($('bclear').textContent==='Clear'){$('bclear').textContent='Tap again to clear';return}S.basket=[];save();drawBasket()};
+$('bcopy').onclick=async()=>{const t=S.basket.map(l=>`${l.qty}x ${l.name} - ${l.set}${l.fin==='nonfoil'?'':' ('+l.fin+')'} - ${l.cond} - ${peso(l.unit*l.qty)}`).join('\n')+`\nTotal: ${$('btotal').textContent}`;
+  try{await navigator.clipboard.writeText(t);$('bmsg').textContent='Copied.'}catch(e){const a=document.createElement('textarea');a.value=t;$('basket').append(a);a.select();const ok=document.execCommand('copy');a.remove();$('bmsg').textContent=ok?'Copied.':'Could not copy on this browser.'}
+  setTimeout(()=>$('bmsg').textContent='',2500)};
+const sheet=(id,btn,x,o)=>{$(id).classList.toggle('open',o);$(btn).setAttribute('aria-expanded',o);(o?$(x):$(btn)).focus()};
+const bs=o=>sheet('basket','bbar','bclose',o),ss=o=>sheet('saved','sbtn','sclose',o);
+$('bbar').onclick=()=>bs(true);$('bclose').onclick=()=>bs(false);$('sbtn').onclick=()=>ss(true);$('sclose').onclick=()=>ss(false);
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('basket').classList.contains('open'))bs(false);if($('saved').classList.contains('open'))ss(false)});
+function drawSaved(){
+  const c=curList(),n=S.items.length,f=document.activeElement&&document.activeElement.id==='sname';
+  $('more').hidden=!n;
+  if(!f)$('sform').innerHTML=!n?'<p class="mute">Get prices for a list, then save it here.</p>':c&&!c.auto?`<p class="mute">Open now: <strong>${esc(c.name)}</strong>. Changes save by themselves.</p>`:'<label>Name this list<input id="sname" maxlength="60" placeholder="e.g. Commander deck"></label><button class="main" id="ssave">Save list</button>';
+  $('slist').innerHTML=S.lists.map(l=>`<div class="sl ${l.id===S.cur?'on':''}"><button class="o" data-l="${esc(l.id)}" ${busy?'disabled':''}>${esc(l.name)}<small>${l.items.reduce((t,i)=>t+i.qty,0)} cards · ${new Date(l.at).toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</small></button><button class="d" data-x="${esc(l.id)}" aria-label="Delete ${esc(l.name)}">Delete</button></div>`).join('')||'<p class="mute" style="padding:8px">No saved lists yet.</p>';
+}
+function saveList(){
+  const name=($('sname').value.trim()||'List '+new Date().toLocaleDateString('en-PH',{month:'short',day:'numeric'})).slice(0,60);let c=curList();
+  $('sname').blur();
+  if(c){c.name=name;c.auto=false;c.at=Date.now()}else{c={id:'l'+Date.now(),name,at:Date.now(),items:[]};S.lists.unshift(c);S.cur=c.id}
+  if(save())$('status').textContent=`Saved “${name}”.`;drawSaved();
+}
+$('sform').onclick=e=>{if(e.target.id==='ssave')saveList()};
+$('sform').onkeydown=e=>{if(e.target.id==='sname'&&e.key==='Enter')saveList()};
+$('slist').onclick=e=>{const o=e.target.closest('[data-l]'),x=e.target.closest('[data-x]');
+  if(x){if(x.textContent==='Delete'){x.textContent='Sure?';return}S.lists=S.lists.filter(l=>l.id!==x.dataset.x);if(S.cur===x.dataset.x)S.cur=null;save();drawSaved();return}
+  if(!o||busy)return;const l=S.lists.find(l=>l.id===o.dataset.l);if(l.id===S.cur){ss(false);return}
+  const items=JSON.parse(JSON.stringify(l.items));stash();S.items=items;S.cur=S.lists.some(y=>y.id===l.id)?l.id:null;
+  save();draw();if($('saved').classList.contains('open'))ss(false);refresh()};
+function totals(){
+  let t=0,none=0,n=0;for(const it of S.items){const w=vals(it),v=w[cheapest(w)];n+=it.qty;v?t+=v*it.qty:none+=it.qty}
+  $('total').textContent=n?`${n} card${n>1?'s':''} · cheapest total ${peso(t)}${none?` (${none} without a price)`:''}`:'';
+}
+function draw(){
+  const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.id));
+  $('items').innerHTML=S.items.map(it=>{const p=chosen(it);return`<article class="item" data-id="${esc(it.id)}">
+<img src="${esc(p.img)}" alt="${esc(it.name)}, ${esc(p.setName)}"><div>
+<div class="top"><h2>${it.qty>1?it.qty+' × ':''}${esc(it.name)}</h2><button data-act="del" aria-label="Remove ${esc(it.name)}">Remove</button></div>
+<p class="mute">${esc(label(p))}</p>
+<p class="mute"><a href="${esc(p.url)}" target="_blank" rel="noopener">TCGplayer</a> · <a href="https://www.hareruyamtg.com/en/products/search?product=${encodeURIComponent(it.name.split(' // ')[0])}" target="_blank" rel="noopener">Hareruya</a> · checked ${new Date(it.at).toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</p>
+<label style="margin-top:8px">Condition<select data-act="cond">${Object.keys(NAMES).map(k=>`<option value="${k}" ${k===it.cond?'selected':''}>${NAMES[k]}</option>`).join('')}</select></label></div>
+<div class="cmp">${(()=>{const {o,best}=outs(it),inp=(k,u,st)=>`<span class="unit">${u}<input data-act="${k}" type="number" inputmode="decimal" min="0" step="${st}" value="${esc(it[k]||(k==='mid'&&p.mid)||'')}" placeholder="${k==='mid'&&p.mid||''}" aria-label="${LABEL[k]} price for ${esc(it.name)}"></span>`;
+return ['tcg','mid','yen','ask'].map(k=>`<div class="line ${k===best?'best':''}" data-k="${k}"><b>${LABEL[k]}</b>${k==='tcg'?`<span>${p.usd?'$'+p.usd.toFixed(2):'–'}</span>`:k==='mid'?inp(k,'$','0.01'):k==='yen'?inp(k,'¥','1'):inp(k,'₱','1')}<span class="out">${o[k]}</span></div>`).join('')})()}
+<div class="v">${verdict(it)}</div>
+<div class="addrow"><label>Price to use<select class="pay">${payOpts(it)}</select></label><button class="main" data-act="basket">Add to basket</button></div></div>
+<details data-id="${esc(it.id)}-har" ${open.has(it.id+'-har')?'open':''}><summary>Import Hareruya prices</summary><p class="mute" style="margin-top:6px">Open the Hareruya link, select all, copy, then paste here.</p><textarea data-act="har" aria-label="Paste Hareruya results">${esc(it.har?'Pasted. Paste again to replace.':'')}</textarea><div class="ho">${options(it)}</div></details>
+<details data-id="${esc(it.id)}" ${open.has(it.id)||!it.picked?'open':''}><summary>${it.prints.length} versions and finishes</summary>${it.picked?'':'<p class="pickme">Which version is it? Tap the one the seller has. The cheapest is selected for now.</p>'}<div class="prints">${it.prints.map(q=>`<button data-act="pick" data-key="${esc(q.key)}" aria-pressed="${q.key===p.key}"><img loading="lazy" src="${esc(q.img)}" alt=""><b>${q.usd?peso(q.usd*S.rate):'No price'}</b>${esc(label(q))}</button>`).join('')}</div></details></article>`}).join('');
+  totals();drawSaved();
+}
+const find=e=>S.items.find(i=>i.id===e.target.closest('.item')?.dataset.id);
+$('items').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const it=find(e);
+  if(b.dataset.act==='basket'){if(addBasket(it,b.closest('.item').querySelector('.pay').value)){b.textContent='Added';setTimeout(()=>b.textContent='Add to basket',1200)}return}
+  if(b.dataset.act==='har'&&b.dataset.yen){it.yen=b.dataset.yen;b.closest('details').open=false}else if(b.dataset.act==='del'){S.items=S.items.filter(i=>i!==it)}else if(b.dataset.act==='pick'){it.key=b.dataset.key;it.mid='';it.yen='';it.picked=true;b.closest('details').open=false}else return;save();draw()});
+$('items').addEventListener('input',e=>{const k=e.target.dataset.act;if(!['ask','mid','yen','cond','har'].includes(k))return;const it=find(e),el=e.target.closest('.item');
+  if(k==='har'){it.har=e.target.value.slice(0,60000);el.querySelector('.ho').innerHTML=options(it);save();return}
+  it[k]=e.target.value;const {o,best}=outs(it);el.querySelectorAll('.line').forEach(l=>{l.classList.toggle('best',l.dataset.k===best);l.querySelector('.out').innerHTML=o[l.dataset.k]});
+  el.querySelector('.v').innerHTML=verdict(it);el.querySelector('.pay').innerHTML=payOpts(it);totals();save()});
+const vs=(a,b)=>{const d=(a/b-1)*100;return Math.abs(d)<1?'about the same':Math.abs(d).toFixed(0)+'% '+(d<0?'below':'above')};
+const note=()=>{$('ratenote').textContent=`Bank exchange: $1 is about ₱${S.fx.toFixed(2)} (x${S.rate} is ${vs(S.rate,S.fx)}). ¥1 is about ₱${S.yfx.toFixed(3)} (${yr(S.yrate)} is ${vs(S.yrate,S.yfx)}).`};
+$('yrate').value=S.yrate;$('yrate').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){S.yrate=v;note();save();draw()}};
+$('rate').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){S.rate=v;note();save();draw()}};
+$('conds').innerHTML=Object.keys(NAMES).map(k=>`<div style="flex:1 1 60px"><label>${k} %<input data-c="${k}" type="number" inputmode="decimal" min="1" max="100" value="${S.cond[k]}"></label></div>`).join('');
+$('conds').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){S.cond[e.target.dataset.c]=v;save();draw()}};
+$('tol').oninput=e=>{S.tol=Math.max(0,parseFloat(e.target.value)||0);save();draw()};
+async function rate(){try{const d=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(d.rates.PHP>0){S.fx=d.rates.PHP;if(d.rates.JPY>0)S.yfx=d.rates.PHP/d.rates.JPY;save()}}catch(e){}note()}
+$('rate').value=S.rate;$('tol').value=S.tol;draw();drawBasket();note();rate();
+midReady.then(()=>{const d=midMeta&&new Date(midMeta.updated.replace(/([+-]\d\d)(\d\d)$/,'$1:$2'));$('midnote').textContent=midMeta?`Mid prices fill in by themselves${isNaN(d)?'':', last updated '+d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})}. Type over one to change it.`:'Mid prices only fill in by themselves on the online version. Here, type them from ManaBox.'});
+</script></body></html>
