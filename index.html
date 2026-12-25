@@ -79,7 +79,7 @@ a{color:var(--acc)}
 <div><label>Dollar rate (x50 = 50)<input id="rate" type="number" inputmode="decimal" min="1" step="0.01"></label></div>
 <div><label>Hareruya yen rate (x.45 = 0.45)<input id="yrate" type="number" inputmode="decimal" min="0.01" step="0.01"></label></div>
 <div><label>OK to pay above cheapest (%)<input id="tol" type="number" inputmode="decimal" min="0" step="1"></label></div>
-<button class="main" id="add">Get prices</button><button id="more" hidden>Add to this list</button><button id="refresh">Refresh all</button><button id="hbtn" hidden>Fill Hareruya prices</button>
+<button class="main" id="add">Get prices</button><button id="more" hidden>Add to this list</button><button id="refresh">Refresh all</button><button id="clr" hidden>Clear cards</button><button id="hbtn" hidden>Fill Hareruya prices</button>
 </div>
 <p class="mute" id="ratenote" style="margin-top:8px"></p>
 <p class="mute" id="midnote" style="margin-top:4px"></p>
@@ -201,6 +201,11 @@ const refresh=()=>run(async()=>{
   $('status').textContent=S.items.length?'Prices refreshed.':'Your list is empty.';
 });
 $('refresh').onclick=refresh;
+$('clr').onclick=()=>{
+  if(busy||!S.items.length)return;
+  const c=curList();stash();S.items=[];S.cur=null;$('hx').click();save();draw();
+  $('status').textContent=c&&!c.auto?`Cards cleared. “${c.name}” is still in Saved lists.`:'Cards cleared. To undo, open “Last unsaved list” in Saved lists.';
+};
 const label=p=>`${p.setName} #${p.num}${p.fin==='nonfoil'?'':' · '+p.fin}${p.tags.length?' · '+p.tags.join(', '):''}`;
 const NAMES={NM:'Near Mint',LP:'Lightly Played',MP:'Moderately Played',HP:'Heavily Played',DMG:'Damaged'};
 const cut=it=>S.cond[it.cond]/100, num=v=>{const n=parseFloat(v);return n>0?n:null};
@@ -312,7 +317,7 @@ $('bbar').onclick=()=>bs(true);$('bclose').onclick=()=>bs(false);$('sbtn').oncli
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('basket').classList.contains('open'))bs(false);if($('saved').classList.contains('open'))ss(false)});
 function drawSaved(){
   const c=curList(),n=S.items.length,f=document.activeElement&&document.activeElement.id==='sname';
-  $('more').hidden=$('hbtn').hidden=!n;
+  $('more').hidden=$('hbtn').hidden=$('clr').hidden=!n;$('clr').disabled=busy;
   if(!f)$('sform').innerHTML=!n?'<p class="mute">Get prices for a list, then save it here.</p>':c&&!c.auto?`<p class="mute">Open now: <strong>${esc(c.name)}</strong>. Changes save by themselves.</p>`:'<label>Name this list<input id="sname" maxlength="60" placeholder="e.g. Commander deck"></label><button class="main" id="ssave">Save list</button>';
   $('slist').innerHTML=S.lists.map(l=>`<div class="sl ${l.id===S.cur?'on':''}"><button class="o" data-l="${esc(l.id)}" ${busy?'disabled':''}>${esc(l.name)}<small>${l.items.reduce((t,i)=>t+i.qty,0)} cards · ${new Date(l.at).toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</small></button><button class="d" data-x="${esc(l.id)}" aria-label="Delete ${esc(l.name)}">Delete</button></div>`).join('')||'<p class="mute" style="padding:8px">No saved lists yet.</p>';
 }
