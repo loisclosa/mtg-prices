@@ -188,6 +188,14 @@ function stash(){
   S.lists=S.lists.filter(l=>!l.auto);
   S.lists.unshift({id:'a'+Date.now(),name:'Last unsaved list',auto:true,at:Date.now(),items:slim(S.items)});
 }
+// Start every fresh page visit with an empty workspace. Named lists are already
+// persisted by save(); an unsaved active list is preserved as Last unsaved list.
+function startCleanWorkspace(){
+  stash();
+  S.items=[];
+  S.cur=null;
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
 const lookup=fresh=>run(async()=>{
   const lines=$('list').value.split('\n').filter(l=>parse(l)),missed=[];
   if(!lines.length){$('status').textContent='Type at least one card name first.';return}
@@ -453,7 +461,7 @@ $('conds').innerHTML=Object.keys(NAMES).map(k=>`<div style="flex:1 1 60px"><labe
 $('conds').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){S.cond[e.target.dataset.c]=v;save();draw()}};
 $('tol').oninput=e=>{S.tol=Math.max(0,parseFloat(e.target.value)||0);save();draw()};
 async function rate(){try{const d=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(d.rates.PHP>0){S.fx=d.rates.PHP;if(d.rates.JPY>0)S.yfx=d.rates.PHP/d.rates.JPY;save()}}catch(e){}note()}
-$('rate').value=S.rate;$('tol').value=S.tol;draw();drawBasket();note();rate();
+startCleanWorkspace();$('rate').value=S.rate;$('tol').value=S.tol;draw();drawBasket();note();rate();
 midReady.then(()=>{const d=midMeta&&new Date(midMeta.updated.replace(/([+-]\d\d)(\d\d)$/,'$1:$2'));$('midnote').textContent=midMeta?`Mid prices fill in by themselves${isNaN(d)?'':', last updated '+d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})}. Type over one to change it.`:'Mid prices only fill in by themselves on the online version. Here, type them from ManaBox.'});
 async function loadHareruyaFeed(){
   try{
