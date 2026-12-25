@@ -83,6 +83,7 @@ a{color:var(--acc)}
 </div>
 <p class="mute" id="ratenote" style="margin-top:8px"></p>
 <p class="mute" id="midnote" style="margin-top:4px"></p>
+<p class="mute" id="harnote" style="margin-top:4px">Loading daily Hareruya prices…</p>
 <details style="margin-top:8px"><summary>Condition percentages</summary><p class="mute" style="margin-top:6px">How much of the Near Mint price each condition is worth. These are starting guesses, so change them to match your group.</p><div class="row" id="conds"></div></details>
 <p id="status" role="status" style="margin-top:8px"></p>
 </section>
@@ -214,7 +215,30 @@ const label=p=>`${p.setName} #${p.num}${p.fin==='nonfoil'?'':' · '+p.fin}${p.ta
 const NAMES={NM:'Near Mint',LP:'Lightly Played',MP:'Moderately Played',HP:'Heavily Played',DMG:'Damaged'};
 const cut=it=>S.cond[it.cond]/100, num=v=>{const n=parseFloat(v);return n>0?n:null};
 const yr=n=>'x'+String(+n.toFixed(3)).replace(/^0/,'');
-function vals(it){const u=chosen(it).usd,m=num(it.mid)||chosen(it).mid,y=num(it.yen);
+let hareruyaFeed=null;
+const cleanCollector=v=>String(v??'').toLowerCase().replace(/^0+(?=\d)/,'');
+const cleanHarCondition=v=>{const c=String(v??'').toUpperCase().replace(/[+-]/g,'').replace(/\s+/g,'').trim();return c==='EX'?'SP':c};
+function dailyHareruyaPrice(it){
+  if(!hareruyaFeed?.listings?.length)return null;
+  const p=chosen(it);
+  if(p.fin==='etched')return null; // The feed does not reliably distinguish etched from regular foil.
+  const grade=({NM:'NM',LP:'SP',MP:'MP',HP:'HP',DMG:'DAMAGE'})[it.cond];
+  if(!grade)return null;
+  const wantedName=plain(String(it.name).split(' // ')[0]);
+  const matches=hareruyaFeed.listings.filter(row=>
+    plain(String(row.card_name||''))===wantedName &&
+    String(row.set_code||'').toLowerCase()===String(p.set||'').toLowerCase() &&
+    cleanCollector(row.collector_number)===cleanCollector(p.num) &&
+    Boolean(row.foil)===(p.fin==='foil') &&
+    String(row.language||'').toUpperCase()==='EN' &&
+    cleanHarCondition(row.condition)===grade &&
+    Number(row.price_jpy)>0 && Number(row.stock)>0
+  );
+  if(!matches.length)return null;
+  matches.sort((a,b)=>Number(a.price_jpy)-Number(b.price_jpy));
+  return matches[0];
+}
+function vals(it){const u=chosen(it).usd,m=num(it.mid)||chosen(it).mid,y=num(it.yen)||Number(dailyHareruyaPrice(it)?.price_jpy)||null;
   return{tcg:u?u*S.rate*cut(it):null,mid:m?m*S.rate*cut(it):null,yen:y?y*S.yrate:null,ask:num(it.ask)}}
 const LABEL={tcg:'TCG market',mid:'ManaBox Mid',yen:'Hareruya',ask:'Face to face'};
 const cheapest=v=>Object.keys(v).filter(k=>v[k]).sort((a,b)=>v[a]-v[b])[0];
@@ -394,7 +418,7 @@ function draw(){
 <p class="mute">${esc(label(p))}</p>
 <p class="mute"><a href="${esc(p.url)}" target="_blank" rel="noopener">TCGplayer</a> · <a href="https://www.hareruyamtg.com/en/products/search?product=${encodeURIComponent(it.name.split(' // ')[0])}" target="_blank" rel="noopener">Hareruya</a> · checked ${new Date(it.at).toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</p>
 <label style="margin-top:8px">Condition<select data-act="cond">${Object.keys(NAMES).map(k=>`<option value="${k}" ${k===it.cond?'selected':''}>${NAMES[k]}</option>`).join('')}</select></label></div>
-<div class="cmp">${(()=>{const {o,best}=outs(it),inp=(k,u,st)=>`<span class="unit">${u}<input data-act="${k}" type="number" inputmode="decimal" min="0" step="${st}" value="${esc(it[k]||(k==='mid'&&p.mid)||'')}" placeholder="${k==='mid'&&p.mid||''}" aria-label="${LABEL[k]} price for ${esc(it.name)}"></span>`;
+<div class="cmp">${(()=>{const {o,best}=outs(it),inp=(k,u,st)=>`<span class="unit">${u}<input data-act="${k}" type="number" inputmode="decimal" min="0" step="${st}" value="${esc(k==='yen'?(it.yen||dailyHareruyaPrice(it)?.price_jpy||''):(it[k]||(k==='mid'&&p.mid)||''))}" placeholder="${k==='mid'&&p.mid||''}" aria-label="${LABEL[k]} price for ${esc(it.name)}"></span>`;
 return ['tcg','mid','yen','ask'].map(k=>`<div class="line ${k===best?'best':''}" data-k="${k}"><b>${LABEL[k]}</b>${k==='tcg'?`<span>${p.usd?'$'+p.usd.toFixed(2):'–'}</span>`:k==='mid'?inp(k,'$','0.01'):k==='yen'?inp(k,'¥','1'):inp(k,'₱','1')}<span class="out">${o[k]}</span></div>`).join('')})()}
 <div class="mw">${midWarn(it)}</div>
 <div class="v">${verdict(it)}</div>
@@ -421,4 +445,17 @@ $('tol').oninput=e=>{S.tol=Math.max(0,parseFloat(e.target.value)||0);save();draw
 async function rate(){try{const d=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(d.rates.PHP>0){S.fx=d.rates.PHP;if(d.rates.JPY>0)S.yfx=d.rates.PHP/d.rates.JPY;save()}}catch(e){}note()}
 $('rate').value=S.rate;$('tol').value=S.tol;draw();drawBasket();note();rate();
 midReady.then(()=>{const d=midMeta&&new Date(midMeta.updated.replace(/([+-]\d\d)(\d\d)$/,'$1:$2'));$('midnote').textContent=midMeta?`Mid prices fill in by themselves${isNaN(d)?'':', last updated '+d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})}. Type over one to change it.`:'Mid prices only fill in by themselves on the online version. Here, type them from ManaBox.'});
+async function loadHareruyaFeed(){
+  try{
+    const response=await fetch('hareruya/prices.json?ts='+Date.now(),{cache:'no-store'});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    hareruyaFeed=await response.json();
+    const d=new Date(hareruyaFeed.updated_at);
+    $('harnote').textContent='Daily Hareruya feed: '+Number(hareruyaFeed.listing_count||0).toLocaleString('en-PH')+' listings · updated '+(isNaN(d)?'recently':d.toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'}))+'. Exact printing, foil and condition matches fill automatically; manual import remains available.';
+  }catch(e){
+    $('harnote').textContent='Daily Hareruya feed is not available yet. Use “Fill Hareruya prices” or the manual importer on each card.';
+  }
+  draw();
+}
+loadHareruyaFeed();
 </script></body></html>

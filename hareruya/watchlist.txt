@@ -1,0 +1,7 @@
+# One card name per line. Edit this list to choose what the daily scraper monitors.
+# Your browser's private saved lists stay private and are not automatically uploaded.
+# Keep the list to 100 cards or fewer to stay within a reasonable daily scrape.
+Ragavan, Nimble Pilferer
+Sol Ring
+Lightning Bolt
+Rhystic Study
