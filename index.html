@@ -79,12 +79,21 @@ a{color:var(--acc)}
 <div><label>Dollar rate (x50 = 50)<input id="rate" type="number" inputmode="decimal" min="1" step="0.01"></label></div>
 <div><label>Hareruya yen rate (x.45 = 0.45)<input id="yrate" type="number" inputmode="decimal" min="0.01" step="0.01"></label></div>
 <div><label>OK to pay above cheapest (%)<input id="tol" type="number" inputmode="decimal" min="0" step="1"></label></div>
-<button class="main" id="add">Get prices</button><button id="more" hidden>Add to this list</button><button id="refresh">Refresh all</button>
+<button class="main" id="add">Get prices</button><button id="more" hidden>Add to this list</button><button id="refresh">Refresh all</button><button id="hbtn" hidden>Fill Hareruya prices</button>
 </div>
 <p class="mute" id="ratenote" style="margin-top:8px"></p>
 <p class="mute" id="midnote" style="margin-top:4px"></p>
 <details style="margin-top:8px"><summary>Condition percentages</summary><p class="mute" style="margin-top:6px">How much of the Near Mint price each condition is worth. These are starting guesses, so change them to match your group.</p><div class="row" id="conds"></div></details>
 <p id="status" role="status" style="margin-top:8px"></p>
+</section>
+<section class="panel" id="hrun" hidden>
+<div class="top"><h2 style="font-size:1.1rem">Fill Hareruya prices</h2><button id="hx">Close</button></div>
+<div id="hset"><p class="mute" style="margin-top:4px">English cards only. Opens each card for you. Copy the page, come back and paste, and the next card opens by itself.</p>
+<div class="row"><div><label>Skip cards under (₱)<input id="hmin" type="number" inputmode="decimal" min="0" step="50"></label></div><button class="main" id="hstart">Start</button></div></div>
+<div id="hgo" hidden><p style="margin-top:8px"><strong id="hname"></strong></p><p class="mute" id="hver"></p>
+<div class="row"><button class="main" id="hopen">Open on Hareruya</button><button id="hskip">Skip</button></div>
+<label style="margin-top:12px">Paste the page here (on Hareruya: Ctrl+A, then Ctrl+C)<textarea id="hbox" style="min-height:64px"></textarea></label></div>
+<p id="hmsg" role="status" style="margin-top:8px"></p>
 </section>
 <p id="total" style="margin-top:16px"></p>
 <div id="items"></div>
@@ -94,7 +103,7 @@ a{color:var(--acc)}
 <button id="bbar" aria-expanded="false"><span id="bbarn"></span><span id="bbart"></span></button>
 <script>
 const $=id=>document.getElementById(id), KEY='mtgPesoV2';
-let S={items:[],basket:[],lists:[],cur:null,rate:50,yrate:.45,tol:10,fx:64.23,yfx:.397,cond:{NM:100,LP:90,MP:75,HP:50,DMG:35}};
+let S={hmin:300,items:[],basket:[],lists:[],cur:null,rate:50,yrate:.45,tol:10,fx:64.23,yfx:.397,cond:{NM:100,LP:90,MP:75,HP:50,DMG:35}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 for(const it of S.items){it.yen=it.yen||'';it.har=it.har||''}
 const slim=L=>L.map(it=>({...it,har:'',prints:[it.prints.find(p=>p.key===it.key)||it.prints[0]]}));
@@ -213,21 +222,60 @@ function verdict(it){
   const eff=refs.map(k=>`${LABEL[k]} ${k==='yen'?yr(a/v.yen*S.yrate):'x'+(a/v[k]*S.rate).toFixed(1)}`).join(' · ');
   return`<div class="verdict ${c}">${t}<br><span style="font-weight:400">Seller’s price works out to: ${eff}</span></div>`;
 }
-function parseHar(text,it){
+const parseHar=(text,it)=>parseAll(text,it).filter(x=>x.lang==='EN');
+function parseAll(text,it){
   const out=[],p=chosen(it),want=it.name.split(' // ')[0].toLowerCase(),re=/【(JP|EN|[A-Z]{2,3})】([^¥￥]{1,260}?)[¥￥]\s*([\d,]+)(?:\s*【([A-Z+-]{1,4})[^:：】]*[:：]\s*(\d+)】)?/g;let m;
   while(m=re.exec(text)){
-    const t=m[2],n=(t.match(/《([^》]+)》/)||[])[1]||'';if(!n.toLowerCase().includes(want))continue;
+    const t=m[2],n=(t.match(/《([^》]+)》/)||[])[1]||'';if(!n.toLowerCase().split('/').some(x=>x.trim()===want))continue;
     const foil=/foil/i.test(t.split('《')[0]),set=((t.match(/》\s*(?:【[^】]*】)?\s*\[([^\]]+)\]/)||[])[1]||'').trim(),no=((t.match(/\((\d+)\)/)||[])[1]||'').replace(/^0+/,'');
     const hit=set.toLowerCase()===p.set&&foil===(p.fin!=='nonfoil')&&(!no||no===String(p.num).replace(/^0+/,''));
     out.push({lang:m[1],set,no,foil,yen:+m[3].replace(/,/g,''),cond:m[4]||'',stock:m[5]??'',hit});
   }
   return out.sort((a,b)=>b.hit-a.hit||a.yen-b.yen);
 }
+// Picks a price only when it is clearly the same version and condition.
+function autoYen(it){
+  const want={NM:'NM',LP:'SP',MP:'MP',HP:'HP'}[it.cond];
+  const L=parseHar(it.har,it).filter(x=>x.hit&&(x.cond?x.cond.replace(/[+-]/g,'')===want:it.cond==='NM'));
+  return L.length&&new Set(L.map(x=>x.yen)).size===1?L[0]:null;
+}
+const harUrl=it=>'https://www.hareruyamtg.com/en/products/search?product='+encodeURIComponent(it.name.split(' // ')[0]);
+let hq=[],hn=0;
+const hcur=()=>S.items.find(i=>i.id===hq[0]);
+function hshow(){
+  while(hq.length&&!hcur())hq.shift();
+  const it=hcur();$('hset').hidden=!!it;$('hgo').hidden=!it;$('hbox').value='';if(!it)return;
+  const p=chosen(it);$('hname').textContent=`${hn-hq.length+1} of ${hn}: ${it.name}`;
+  $('hver').textContent=label(p)+(it.picked?'':' (cheapest version, not picked by you yet)');
+}
+const hopen=()=>{const it=hcur();if(it)window.open(harUrl(it),'hareruya')};
+$('hbtn').onclick=()=>{$('hrun').hidden=false;$('hmin').value=S.hmin;$('hrun').scrollIntoView({block:'nearest'})};
+$('hx').onclick=()=>{hq=[];hshow();$('hmsg').textContent='';$('hrun').hidden=true};
+$('hstart').onclick=()=>{
+  S.hmin=Math.max(0,parseFloat($('hmin').value)||0);save();
+  hq=S.items.filter(i=>{const v=vals(i).tcg;return!num(i.yen)&&(!v||v>=S.hmin)}).map(i=>i.id);hn=hq.length;
+  $('hmsg').textContent=hn?'':'No cards left to fill. Lower the skip amount to include cheaper ones.';hshow();if(hn){hopen();$('hbox').focus()}
+};
+$('hopen').onclick=()=>{hopen();$('hbox').focus()};
+$('hskip').onclick=()=>{hq.shift();$('hmsg').textContent=hq.length?'':'Finished.';hshow();if(hq.length){hopen();$('hbox').focus()}};
+$('hbox').oninput=e=>{
+  const t=e.target.value.slice(0,400000),it=hcur();if(!t.trim()||!it)return;
+  if(/^\s*https?:\/\/\S+\s*$/.test(t)){$('hmsg').textContent='That is the page address. On the Hareruya page, press Ctrl+A then Ctrl+C to copy the page itself.';e.target.value='';return}
+  if(!parseAll(t,it).length){$('hmsg').textContent=`No prices for ${it.name} in that. Copy the whole results page, or press Skip.`;e.target.value='';return}
+  const done=[],check=[],none=[],seen=new Set([it.id]);
+  for(const i of S.items){if(num(i.yen)||!parseAll(t,i).length)continue;
+    seen.add(i.id);i.har=t.slice(0,60000);const a=autoYen(i);
+    if(!parseHar(t,i).length)none.push(i.name);else if(a){i.yen=String(a.yen);done.push(`${i.name}: ¥${a.yen.toLocaleString('en-PH')}${a.stock==='0'?' (sold out)':''}`)}else check.push(`${i.name} (${chosen(i).setName})`)}
+  hq=hq.filter(id=>!seen.has(id));
+  $('hmsg').textContent=(done.length?'Added '+done.join(', ')+'. ':'')+(check.length?`No sure match for ${check.join(', ')}. Open “Import Hareruya prices” on that card to choose. `:'')+(none.length?`No English copy listed for ${[...new Set(none)].join(', ')}. `:'')+(hq.length?'':'Finished.');
+  save();draw();hshow();if(hq.length){hopen();$('hbox').focus()}
+};
 function options(it){
   if(!it.har)return'';const L=parseHar(it.har,it);
+  if(!L.length&&parseAll(it.har,it).length)return'<p class="mute" style="margin-top:8px">Hareruya has no English copy listed on that page.</p>';
   if(!L.length)return'<p class="mute" style="margin-top:8px">No prices found for this card. Copy the whole Hareruya results page, then paste again.</p>';
   const h=L.filter(x=>x.hit).length;
-  return`<p class="mute" style="margin-top:8px">${h?'Outlined ones match the version you picked. Tap the right language.':'None match the version you picked, so check the set before you tap.'}</p><div class="opts">${L.map(x=>`<button data-act="har" data-yen="${x.yen}" class="${x.hit?'hit':''}"><span>${esc(x.lang)} · ${esc(x.set)}${x.no?' #'+esc(x.no):''}${x.foil?' · foil':''}${x.cond?' · '+esc(x.cond):''}${x.stock!==''?` · ${+x.stock?x.stock+' in stock':'sold out'}`:''}</span><b>¥${x.yen.toLocaleString('en-PH')} = ${peso(x.yen*S.yrate)}</b></button>`).join('')}</div>`;
+  return`<p class="mute" style="margin-top:8px">${h?'Outlined ones match the version you picked. Tap the right one.':'None match the version you picked, so check the set before you tap.'}</p><div class="opts">${L.map(x=>`<button data-act="har" data-yen="${x.yen}" class="${x.hit?'hit':''}"><span>${esc(x.set)}${x.no?' #'+esc(x.no):''}${x.foil?' · foil':''}${x.cond?' · '+esc(x.cond):''}${x.stock!==''?` · ${+x.stock?x.stock+' in stock':'sold out'}`:''}</span><b>¥${x.yen.toLocaleString('en-PH')} = ${peso(x.yen*S.yrate)}</b></button>`).join('')}</div>`;
 }
 const payOpts=it=>{const v=vals(it),d=v.ask?'ask':cheapest(v);return Object.keys(LABEL).filter(k=>v[k]).map(k=>`<option value="${k}" ${k===d?'selected':''}>${LABEL[k]} · ${peso(v[k])}</option>`).join('')||'<option value="">Add a price first</option>'};
 const COND=l=>NAMES[l.cond]||l.cond;
@@ -258,7 +306,7 @@ $('bbar').onclick=()=>bs(true);$('bclose').onclick=()=>bs(false);$('sbtn').oncli
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('basket').classList.contains('open'))bs(false);if($('saved').classList.contains('open'))ss(false)});
 function drawSaved(){
   const c=curList(),n=S.items.length,f=document.activeElement&&document.activeElement.id==='sname';
-  $('more').hidden=!n;
+  $('more').hidden=$('hbtn').hidden=!n;
   if(!f)$('sform').innerHTML=!n?'<p class="mute">Get prices for a list, then save it here.</p>':c&&!c.auto?`<p class="mute">Open now: <strong>${esc(c.name)}</strong>. Changes save by themselves.</p>`:'<label>Name this list<input id="sname" maxlength="60" placeholder="e.g. Commander deck"></label><button class="main" id="ssave">Save list</button>';
   $('slist').innerHTML=S.lists.map(l=>`<div class="sl ${l.id===S.cur?'on':''}"><button class="o" data-l="${esc(l.id)}" ${busy?'disabled':''}>${esc(l.name)}<small>${l.items.reduce((t,i)=>t+i.qty,0)} cards · ${new Date(l.at).toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</small></button><button class="d" data-x="${esc(l.id)}" aria-label="Delete ${esc(l.name)}">Delete</button></div>`).join('')||'<p class="mute" style="padding:8px">No saved lists yet.</p>';
 }
@@ -298,7 +346,7 @@ return ['tcg','mid','yen','ask'].map(k=>`<div class="line ${k===best?'best':''}"
 const find=e=>S.items.find(i=>i.id===e.target.closest('.item')?.dataset.id);
 $('items').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const it=find(e);
   if(b.dataset.act==='basket'){if(addBasket(it,b.closest('.item').querySelector('.pay').value)){b.textContent='Added';setTimeout(()=>b.textContent='Add to basket',1200)}return}
-  if(b.dataset.act==='har'&&b.dataset.yen){it.yen=b.dataset.yen;b.closest('details').open=false}else if(b.dataset.act==='del'){S.items=S.items.filter(i=>i!==it)}else if(b.dataset.act==='pick'){it.key=b.dataset.key;it.mid='';it.yen='';it.picked=true;b.closest('details').open=false}else return;save();draw()});
+  if(b.dataset.act==='har'&&b.dataset.yen){it.yen=b.dataset.yen;b.closest('details').open=false}else if(b.dataset.act==='del'){S.items=S.items.filter(i=>i!==it)}else if(b.dataset.act==='pick'){it.key=b.dataset.key;it.mid='';const a=it.har&&autoYen(it);it.yen=a?String(a.yen):'';it.picked=true;b.closest('details').open=false}else return;save();draw()});
 $('items').addEventListener('input',e=>{const k=e.target.dataset.act;if(!['ask','mid','yen','cond','har'].includes(k))return;const it=find(e),el=e.target.closest('.item');
   if(k==='har'){it.har=e.target.value.slice(0,60000);el.querySelector('.ho').innerHTML=options(it);save();return}
   it[k]=e.target.value;const {o,best}=outs(it);el.querySelectorAll('.line').forEach(l=>{l.classList.toggle('best',l.dataset.k===best);l.querySelector('.out').innerHTML=o[l.dataset.k]});
