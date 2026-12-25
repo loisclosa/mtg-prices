@@ -326,7 +326,7 @@ function parseAll(text,it,version=chosen(it)){
     const idMatch=productHeader.match(/[（(]([A-Za-z0-9-]+)[）)]/);
     const rawId=idMatch?.[1]||'';
     const numeric=rawId.match(/(?:^|-)(\d+)$/);
-    const no=numeric?numeric[1].replace(/^0+/,''):(/^\d+$/.test(rawId)?rawId.replace(/^0+/,''):'');
+    const no=set==='plst'&&/^[A-Za-z]+-\d+$/.test(rawId)?rawId:(numeric?numeric[1].replace(/^0+/,''):(/^\d+$/.test(rawId)?rawId.replace(/^0+/,''):''));
     const foil=/foil|フォイル/i.test(productHeader);
     let yen=0,cond='',stock='';
     for(let j=i+1;j<Math.min(lines.length,i+6);j++){
