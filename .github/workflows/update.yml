@@ -51,6 +51,17 @@ jobs:
         with:
           node-version: 22
 
+      # Restore the public ManaBox reference-price data.
+      # This updates only the mid/ data directory; it does not scrape or publish Hareruya.
+      - uses: actions/cache@v6
+        with:
+          path: mid
+          key: mid-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mid-
+
+      - name: Update ManaBox reference prices
+        run: node update-mid.mjs
+
       # Build only the public checker. The private Hareruya feed is gitignored
       # and is deliberately not copied into the Pages artifact.
       - name: Build public site artifact
