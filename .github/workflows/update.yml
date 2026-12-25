@@ -1,0 +1,39 @@
+name: Update prices and publish site
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 21 * * *" # 5:17 AM in Manila, after TCGCSV updates
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: mid
+          key: mid-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mid-
+      - run: node update-mid.mjs
+      - run: mkdir _site && cp index.html _site/ && cp -r mid _site/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
