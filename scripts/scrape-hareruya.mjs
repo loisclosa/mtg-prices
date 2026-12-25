@@ -72,7 +72,7 @@ async function captureSearch(context, cardName) {
     const apiDocs = payloads.flatMap(docsFrom).filter(doc => {
       const language = String(doc.language || '').toUpperCase();
       const name = normalize(doc.card_name || doc.product_name_en || '');
-      return (language === '2' || language === 'EN') && name
+      return (language === '2' || language === 'EN' || language === 'ENGLISH') && name
         && (name.includes(normalize(cardName)) || normalize(cardName).includes(name));
     });
 
@@ -119,7 +119,7 @@ async function captureSearch(context, cardName) {
         const nextDocs = docsFrom(nextPayload).filter(doc => {
           const language = String(doc.language || '').toUpperCase();
           const name = normalize(doc.card_name || doc.product_name_en || '');
-          return (language === '2' || language === 'EN') && name
+          return (language === '2' || language === 'EN' || language === 'ENGLISH') && name
             && (name.includes(normalize(cardName)) || normalize(cardName).includes(name));
         });
         if (!nextDocs.length) break;
@@ -204,7 +204,7 @@ function buildListings(blocks, docs, cardName) {
     const title = doc.product_name_en || block.title || doc.card_name || cardName;
     const meta = setAndNumber(title);
     const languageCode = String(doc.language || '').toUpperCase();
-    const language = languageCode === '2' || languageCode === 'EN' || /【EN】|\\bEN\\b/i.test(block.title) ? 'EN' : 'UNKNOWN';
+    const language = languageCode === '2' || languageCode === 'EN' || languageCode === 'ENGLISH' || /【EN】/i.test(block.title) || String(block.href).includes('lang=EN') ? 'EN' : 'UNKNOWN';
     if (language !== 'EN') continue;
     const base = {
       card_name: doc.card_name || cardName,
