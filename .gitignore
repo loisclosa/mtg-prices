@@ -1,0 +1,8 @@
+# Private, locally generated Hareruya price data — never commit or publish
+hareruya/prices.json
+hareruya/prices.*.json
+
+# Local dependencies and browser artifacts
+node_modules/
+playwright-report/
+test-results/
