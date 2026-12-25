@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/hareruya-daily-scraper]
   schedule:
     - cron: "17 21 * * *" # 5:17 AM in Manila time
 
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   validate-hareruya:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/feature/hareruya-daily-scraper') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -49,7 +49,7 @@ jobs:
         run: node scripts/validate-hareruya-feed.mjs
 
   publish:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment:
