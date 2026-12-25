@@ -11,8 +11,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   validate:
@@ -41,6 +39,10 @@ jobs:
     concurrency:
       group: github-pages
       cancel-in-progress: true
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -70,9 +72,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-1.66.1-${{ runner.os }}
 
-      - name: Install Chromium
+      - name: Install Chromium system dependencies
+        run: npx playwright install-deps chromium
+
+      - name: Install Chromium browser
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Validate scraper syntax
         run: node --check scripts/scrape-hareruya.mjs
