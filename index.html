@@ -224,9 +224,9 @@ function dailyHareruyaPrice(it){
   if(p.fin==='etched')return null; // The feed does not reliably distinguish etched from regular foil.
   const grade=({NM:'NM',LP:'SP',MP:'MP',HP:'HP',DMG:'DAMAGE'})[it.cond];
   if(!grade)return null;
-  const wantedName=String(it.name).toLowerCase().trim();
+  const wantedName=plain(String(it.name).split(' // ')[0]);
   const matches=hareruyaFeed.listings.filter(row=>
-    String(row.card_name||'').toLowerCase().trim()===wantedName &&
+    plain(String(row.card_name||''))===wantedName &&
     String(row.set_code||'').toLowerCase()===String(p.set||'').toLowerCase() &&
     cleanCollector(row.collector_number)===cleanCollector(p.num) &&
     Boolean(row.foil)===(p.fin==='foil') &&
