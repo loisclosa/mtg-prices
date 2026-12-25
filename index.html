@@ -260,8 +260,22 @@ function dailyHareruyaPrice(it, version=chosen(it)){
   matches.sort((a,b)=>Number(a.price_jpy)-Number(b.price_jpy));
   return matches[0];
 }
+function manualHareruyaPrice(it,version){
+  if(!it.har||version.fin==='etched')return null;
+  const grade=({NM:'NM',LP:'SP',MP:'MP',HP:'HP',DMG:'DMG'})[it.cond];
+  if(!grade)return null;
+  const rows=parseHar(it.har,it,version).filter(x=>
+    x.hit && x.no &&
+    cleanCollector(x.no)===cleanCollector(version.num) &&
+    x.cond && cleanHarCondition(x.cond)===grade &&
+    (x.stock===''||Number(x.stock)>0) && Number(x.yen)>0
+  );
+  if(!rows.length)return null;
+  rows.sort((a,b)=>a.yen-b.yen);
+  return {price_jpy:rows[0].yen};
+}
 function versionPrices(it,q){
-  const h=dailyHareruyaPrice(it,q), conditionCut=cut(it);
+  const h=dailyHareruyaPrice(it,q)||manualHareruyaPrice(it,q), conditionCut=cut(it);
   const tcg=q.usd?peso(q.usd*S.rate*conditionCut):'—';
   const mid=(num(q.mid)||q.mid)?peso((num(q.mid)||q.mid)*S.rate*conditionCut):'—';
   const har=h?peso(Number(h.price_jpy)*S.yrate):'—';
@@ -290,9 +304,9 @@ function verdict(it){
   const eff=refs.map(k=>`${LABEL[k]} ${k==='yen'?yr(a/v.yen*S.yrate):'x'+(a/v[k]*S.rate).toFixed(1)}`).join(' · ');
   return`<div class="verdict ${c}">${t}<br><span style="font-weight:400">Seller’s price works out to: ${eff}</span></div>`;
 }
-const parseHar=(text,it)=>parseAll(text,it).filter(x=>x.lang==='EN');
-function parseAll(text,it){
-  const out=[],p=chosen(it),want=wanted(it),re=/【(JP|EN|[A-Z]{2,3})】([^¥￥]{1,260}?)[¥￥]\s*([\d,]+)(?:\s*【([A-Z+-]{1,4})[^:：】]*[:：]\s*(\d+)】)?/g;let m;
+const parseHar=(text,it,version=chosen(it))=>parseAll(text,it,version).filter(x=>x.lang==='EN');
+function parseAll(text,it,version=chosen(it)){
+  const out=[],p=version,want=wanted(it),re=/【(JP|EN|[A-Z]{2,3})】([^¥￥]{1,260}?)[¥￥]\s*([\d,]+)(?:\s*【([A-Z+-]{1,4})[^:：】]*[:：]\s*(\d+)】)?/g;let m;
   while(m=re.exec(text)){
     const t=m[2];if(!harNames(t).includes(want))continue;
     const foil=/foil/i.test(t.split('《')[0]),set=((t.match(/》\s*(?:【[^】]*】)?\s*\[([^\]]+)\]/)||[])[1]||'').trim(),no=((t.match(/\((\d+)\)/)||[])[1]||'').replace(/^0+/,'');
