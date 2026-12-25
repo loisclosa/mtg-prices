@@ -214,6 +214,12 @@ function outs(it){const v=vals(it),best=cheapest(v),n=Object.values(v).filter(Bo
   for(const k in v){const how=k==='yen'?yr(S.yrate):k==='ask'?'':'x'+S.rate+c;
     o[k]=v[k]?peso(v[k])+`<small>${k===best&&n>1?'Cheapest'+(how?' · '+how:''):how}</small>`:'<small>'+(k==='tcg'?'No price':'Not added')+'</small>'}
   return{o,best:n>1?best:null}}
+// Mid follows asking prices, so flag it when it sits well above what the card sells for.
+function midWarn(it){
+  const v=vals(it);if(!v.mid||!v.tcg)return'';
+  const gap=v.mid-v.tcg,pct=(v.mid/v.tcg-1)*100;if(pct<20||gap<50)return'';
+  return`<div class="verdict okay">Mid is ${pct.toFixed(0)}% above what this card sells for<br><span style="font-weight:400">Asking prices may be pushing it up. By TCG market it would be ${peso(v.tcg)}, or ${peso(gap)} less.</span></div>`;
+}
 function verdict(it){
   const v=vals(it),a=v.ask;if(!a)return'';
   const refs=['tcg','mid','yen'].filter(k=>v[k]);if(!refs.length)return'<div class="verdict okay">Add another price to compare with.</div>';
@@ -337,6 +343,7 @@ function draw(){
 <label style="margin-top:8px">Condition<select data-act="cond">${Object.keys(NAMES).map(k=>`<option value="${k}" ${k===it.cond?'selected':''}>${NAMES[k]}</option>`).join('')}</select></label></div>
 <div class="cmp">${(()=>{const {o,best}=outs(it),inp=(k,u,st)=>`<span class="unit">${u}<input data-act="${k}" type="number" inputmode="decimal" min="0" step="${st}" value="${esc(it[k]||(k==='mid'&&p.mid)||'')}" placeholder="${k==='mid'&&p.mid||''}" aria-label="${LABEL[k]} price for ${esc(it.name)}"></span>`;
 return ['tcg','mid','yen','ask'].map(k=>`<div class="line ${k===best?'best':''}" data-k="${k}"><b>${LABEL[k]}</b>${k==='tcg'?`<span>${p.usd?'$'+p.usd.toFixed(2):'–'}</span>`:k==='mid'?inp(k,'$','0.01'):k==='yen'?inp(k,'¥','1'):inp(k,'₱','1')}<span class="out">${o[k]}</span></div>`).join('')})()}
+<div class="mw">${midWarn(it)}</div>
 <div class="v">${verdict(it)}</div>
 <div class="addrow"><label>Price to use<select class="pay">${payOpts(it)}</select></label><button class="main" data-act="basket">Add to basket</button></div></div>
 <details data-id="${esc(it.id)}-har" ${open.has(it.id+'-har')?'open':''}><summary>Import Hareruya prices</summary><p class="mute" style="margin-top:6px">Open the Hareruya link, select all, copy, then paste here.</p><textarea data-act="har" aria-label="Paste Hareruya results">${esc(it.har?'Pasted. Paste again to replace.':'')}</textarea><div class="ho">${options(it)}</div></details>
@@ -350,7 +357,7 @@ $('items').addEventListener('click',e=>{const b=e.target.closest('[data-act]');i
 $('items').addEventListener('input',e=>{const k=e.target.dataset.act;if(!['ask','mid','yen','cond','har'].includes(k))return;const it=find(e),el=e.target.closest('.item');
   if(k==='har'){it.har=e.target.value.slice(0,60000);el.querySelector('.ho').innerHTML=options(it);save();return}
   it[k]=e.target.value;const {o,best}=outs(it);el.querySelectorAll('.line').forEach(l=>{l.classList.toggle('best',l.dataset.k===best);l.querySelector('.out').innerHTML=o[l.dataset.k]});
-  el.querySelector('.v').innerHTML=verdict(it);el.querySelector('.pay').innerHTML=payOpts(it);totals();save()});
+  el.querySelector('.mw').innerHTML=midWarn(it);el.querySelector('.v').innerHTML=verdict(it);el.querySelector('.pay').innerHTML=payOpts(it);totals();save()});
 const vs=(a,b)=>{const d=(a/b-1)*100;return Math.abs(d)<1?'about the same':Math.abs(d).toFixed(0)+'% '+(d<0?'below':'above')};
 const note=()=>{$('ratenote').textContent=`Bank exchange: $1 is about ₱${S.fx.toFixed(2)} (x${S.rate} is ${vs(S.rate,S.fx)}). ¥1 is about ₱${S.yfx.toFixed(3)} (${yr(S.yrate)} is ${vs(S.yrate,S.yfx)}).`};
 $('yrate').value=S.yrate;$('yrate').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){S.yrate=v;note();save();draw()}};
