@@ -89,7 +89,7 @@ a{color:var(--acc)}
 <section class="panel" id="hrun" hidden>
 <div class="top"><h2 style="font-size:1.1rem">Fill Hareruya prices</h2><button id="hx">Close</button></div>
 <div id="hall"><p style="margin-top:10px"><strong>All at once, from your Hareruya cart</strong></p>
-<p class="mute">This copies your card names and opens Hareruya’s card list page. Paste them there, choose English only, and add to cart. Then copy the whole cart page and paste it below. Adding to cart is not buying.</p>
+<p class="mute">This copies your card names and opens Hareruya’s card list page. Paste them there, <strong>change Language to English</strong> (it starts on Japanese), and add to cart. Then copy the whole cart page and paste it below. Adding to cart is not buying.</p>
 <div class="row"><button class="main" id="hnames">Copy names and open card list</button><a href="https://www.hareruyamtg.com/en/deck/bulk" target="hareruya" rel="noopener" style="align-self:center">Card list page</a><a href="https://www.hareruyamtg.com/en/cart" target="hareruya" rel="noopener" style="align-self:center">Cart</a></div>
 <label style="margin-top:10px">Paste the whole cart page here<textarea id="cbox" style="min-height:64px"></textarea></label></div>
 <div id="hset"><p style="margin-top:16px"><strong>One by one, for an exact version</strong></p><p class="mute">English cards only. Opens each card for you. Copy the page, come back and paste, and the next card opens by itself.</p>
@@ -239,9 +239,9 @@ function verdict(it){
 }
 const parseHar=(text,it)=>parseAll(text,it).filter(x=>x.lang==='EN');
 function parseAll(text,it){
-  const out=[],p=chosen(it),want=it.name.split(' // ')[0].toLowerCase(),re=/【(JP|EN|[A-Z]{2,3})】([^¥￥]{1,260}?)[¥￥]\s*([\d,]+)(?:\s*【([A-Z+-]{1,4})[^:：】]*[:：]\s*(\d+)】)?/g;let m;
+  const out=[],p=chosen(it),want=wanted(it),re=/【(JP|EN|[A-Z]{2,3})】([^¥￥]{1,260}?)[¥￥]\s*([\d,]+)(?:\s*【([A-Z+-]{1,4})[^:：】]*[:：]\s*(\d+)】)?/g;let m;
   while(m=re.exec(text)){
-    const t=m[2],n=(t.match(/《([^》]+)》/)||[])[1]||'';if(!n.toLowerCase().split('/').some(x=>x.trim()===want))continue;
+    const t=m[2];if(!harNames(t).includes(want))continue;
     const foil=/foil/i.test(t.split('《')[0]),set=((t.match(/》\s*(?:【[^】]*】)?\s*\[([^\]]+)\]/)||[])[1]||'').trim(),no=((t.match(/\((\d+)\)/)||[])[1]||'').replace(/^0+/,'');
     const hit=set.toLowerCase()===p.set&&foil===(p.fin!=='nonfoil')&&(!no||no===String(p.num).replace(/^0+/,''));
     out.push({lang:m[1],set,no,foil,yen:+m[3].replace(/,/g,''),cond:m[4]||'',stock:m[5]??'',hit});
@@ -255,11 +255,15 @@ function autoYen(it){
   return L.length&&new Set(L.map(x=>x.yen)).size===1?L[0]:null;
 }
 // Reads a Hareruya cart page: 【EN/NM】(CLB-004)《Card》[SET] ... ¥1,500
+const plain=n=>n.toLowerCase().replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').trim();
+// Card names inside 《...》, including double names such as 《A》//《B》
+const harNames=t=>[...t.matchAll(/《([^》]+)》/g)].flatMap(m=>m[1].split('/').flatMap(x=>[x,...x.split('+')])).map(plain).filter(Boolean);
+const wanted=it=>plain(it.name.split(' // ')[0]);
 function parseCart(text){
-  const out=[],re=/【\s*([A-Z]{2,3})\s*[\/／]\s*([A-Z]{1,4})\s*[+-]?\s*】([^《]{0,80})《([^》]+)》\s*(?:[\[［]([^\]］]*)[\]］])?([^《【]{0,200}?)(?:[¥￥]\s*([\d,]+)|([\d,]+)\s*円)/g;let m;
+  const out=[],re=/【\s*([A-Z]{2,3})\s*[\/／]\s*([A-Z]{1,4})\s*[+-]?\s*】([^《]{0,80})((?:《[^》]+》[\s\/／]*)+)(?:[\[［]([^\]］]*)[\]］])?([^《【]{0,200}?)(?:[¥￥]\s*([\d,]+)|([\d,]+)\s*(?:円|JPY))/gi;let m;
   while(m=re.exec(text)){
     const raw=(m[5]||'').trim(),list=/PW\s*symbol|PW\s*シンボル|プレインズウォーカー|^the list$|^plst$/i.test(raw);
-    out.push({lang:m[1],cond:m[2],foil:/foil/i.test(m[3]),etched:/etched|エッチ/i.test(m[3]),names:m[4].toLowerCase().split('/').map(x=>x.trim()),
+    out.push({lang:m[1],cond:m[2],foil:/foil/i.test(m[3]),etched:/etched|エッチ/i.test(m[3]),names:harNames(m[4]),
       no:clean((m[3].match(/[(（]([^)）]+)[)）]/)||[])[1]),set:list?'plst':raw.toLowerCase(),setText:list?'The List':raw,yen:+(m[7]||m[8]).replace(/,/g,'')});
   }
   return out;
@@ -271,16 +275,16 @@ function cartVersions(it,x){
 $('hnames').onclick=async()=>{
   const t=[...new Set(S.items.map(i=>i.name.split(' // ')[0]))].map(n=>'1 '+n).join('\n');
   try{await navigator.clipboard.writeText(t)}catch(e){$('hmsg').textContent='Could not copy on this browser. Type the names in by hand.';return}
-  $('hmsg').textContent='Card names copied. Paste them into the big box on Hareruya.';window.open('https://www.hareruyamtg.com/en/deck/bulk','hareruya')
+  $('hmsg').textContent='Card names copied. Paste them into the big box on Hareruya, then change Language to English.';window.open('https://www.hareruyamtg.com/en/deck/bulk','hareruya')
 };
 $('cbox').oninput=e=>{
   const t=e.target.value;if(!t.trim())return;e.target.value='';
   const all=parseCart(t);
   if(!all.length){$('hmsg').textContent='No cart prices found in that. On the Hareruya cart page, press Ctrl+A then Ctrl+C, and turn off page translation first.';return}
-  const want={NM:'NM',LP:'SP',MP:'MP',HP:'HP'},done=[],other=[],missing=[];
+  const want={NM:'NM',LP:'SP',MP:'MP',HP:'HP'},done=[],other=[],missing=[],foreign=[];
   for(const it of S.items){
-    const n=it.name.split(' // ')[0].toLowerCase(),found=all.filter(x=>x.lang==='EN'&&x.names.includes(n));
-    if(!found.length){missing.push(it.name);continue}
+    const n=wanted(it),any=all.filter(x=>x.names.includes(n)),found=any.filter(x=>x.lang==='EN');
+    if(!found.length){(any.length?foreign:missing).push(it.name);continue}
     let hit=null;
     for(const x of found){
       if(want[it.cond]!==x.cond)continue;
@@ -291,7 +295,7 @@ $('cbox').oninput=e=>{
     if(hit){it.key!==hit.p.key&&(it.mid='');it.key=hit.p.key;it.picked=true;it.yen=String(hit.x.yen);done.push(it.name)}
     else{const x=found[0];other.push(`${it.name}: Hareruya has ${x.setText||'another version'}${x.no?' #'+x.no.toUpperCase():''}${x.foil?' foil':''} ${x.cond} at ¥${x.yen.toLocaleString('en-PH')}`)}
   }
-  $('hmsg').innerHTML=[`Filled ${done.length} of ${S.items.length} cards.`,other.length?'<br><strong>Not filled, version or condition is different:</strong><br>'+other.map(esc).join('<br>'):'',missing.length?'<br><strong>Not in the cart, likely sold out:</strong> '+esc(missing.join(', ')):''].join('');
+  $('hmsg').innerHTML=[`Filled ${done.length} of ${S.items.length} cards.`,other.length?'<br><strong>Not filled, version or condition is different:</strong><br>'+other.map(esc).join('<br>'):'',foreign.length?'<br><strong>Not English in your cart:</strong> '+esc(foreign.join(', '))+'.<br>Clear the Hareruya cart, go back to the card list page, change Language to English, and add them again.':'',missing.length?'<br><strong>Not found in the cart:</strong> '+esc(missing.join(', '))+'. There may be no English copy in stock.':''].join('');
   save();draw();
 };
 const harUrl=it=>'https://www.hareruyamtg.com/en/products/search?product='+encodeURIComponent(it.name.split(' // ')[0]);
