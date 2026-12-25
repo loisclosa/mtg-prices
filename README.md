@@ -47,7 +47,7 @@ To change the daily watchlist, edit `hareruya/watchlist.txt`, one card name per 
 | --- | --- | --- |
 | TCG market | [Scryfall](https://scryfall.com) | Daily |
 | ManaBox Mid | TCGplayer Mid, from [TCGCSV](https://tcgcsv.com) | Daily, around 5 AM Manila time |
-| Hareruya | Pasted or typed by you | When you add it |
+| Hareruya | Hareruya English listings + manual override | Daily |
 | Face to face | Typed by you | When you add it |
 | Bank exchange rate | [ExchangeRate-API](https://www.exchangerate-api.com) | Daily |
 
