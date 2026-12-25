@@ -284,33 +284,49 @@ const errors = [];
 try {
   for (const [index, cardName] of cards.entries()) {
     console.log('[' + (index + 1) + '/' + cards.length + '] ' + cardName);
+    let searchPage = null;
     try {
-      const { page, docs, domBlocks } = await captureSearch(context, cardName);
+      const captured = await captureSearch(context, cardName);
+      searchPage = captured.page;
+      const { docs, domBlocks } = captured;
       let listings = [];
 
       if (docs.length) {
-        for (let start = 0; start < docs.length; start += BATCH_SIZE) {
-          const batch = docs.slice(start, start + BATCH_SIZE);
-          const html = await fetchConditionHtml(page, batch);
-          listings.push(...await parseLazyHtml(browser, html, batch, cardName));
-          await sleep(500);
+        try {
+          for (let start = 0; start < docs.length; start += BATCH_SIZE) {
+            const batch = docs.slice(start, start + BATCH_SIZE);
+            const html = await fetchConditionHtml(searchPage, batch);
+            listings.push(...await parseLazyHtml(browser, html, batch, cardName));
+            await sleep(500);
+          }
+        } catch (error) {
+          console.warn('Condition detail request failed for ' + cardName + ': ' + error.message);
         }
-      } else if (domBlocks.length) {
-        // The normal search page sometimes contains all visible stock rows.
-        listings = buildListings(domBlocks, [], cardName);
       }
 
-      await page.close();
-      if (!listings.length) {
+      // The standard search page may already expose complete price rows. Use
+      // those as a fallback or supplement if the lazy detail endpoint is blocked.
+      if (domBlocks.length) {
+        listings.push(...buildListings(domBlocks, docs, cardName));
+      }
+
+      const uniqueCardListings = [...new Map(listings.map(item => [
+        [item.product_id, item.product_class, item.condition, item.price_jpy].join(':'),
+        item
+      ])).values()];
+
+      if (!uniqueCardListings.length) {
         errors.push({ card: cardName, error: 'No English in-stock listings parsed. The search markup or filter may have changed.' });
         console.warn('No listings found for ' + cardName);
       } else {
-        results.push(...listings);
-        console.log('  Found ' + listings.length + ' condition listings.');
+        results.push(...uniqueCardListings);
+        console.log('  Found ' + uniqueCardListings.length + ' condition listings.');
       }
     } catch (error) {
       errors.push({ card: cardName, error: error.message });
       console.warn('Failed ' + cardName + ': ' + error.message);
+    } finally {
+      if (searchPage) await searchPage.close().catch(() => {});
     }
     await sleep(DELAY_MS);
   }
