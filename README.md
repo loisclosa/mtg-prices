@@ -64,6 +64,7 @@ Your lists, basket and rates are saved only in your own browser. They are not up
 | `index.html` | The whole price checker, including automatic Hareruya feed matching |
 | `update-mid.mjs` | Downloads the daily Mid prices |
 | `scripts/scrape-hareruya.mjs` | Uses Playwright to retrieve Hareruya listings for the watchlist |
+| `scripts/validate-hareruya-feed.mjs` | Checks the generated feed has usable printing metadata before deployment |
 | `hareruya/watchlist.txt` | Shared list of card names to monitor |
 | `package.json` | Pins the Playwright dependency |
 | `.github/workflows/update.yml` | Runs both daily price updates and publishes the site |
