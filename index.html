@@ -44,6 +44,9 @@ details{grid-column:1/-1}summary{cursor:pointer;color:var(--acc)}
 .prints button[aria-pressed=true]{outline:2px solid var(--acc)}
 .prints img{width:100%;border-radius:6px;display:block;aspect-ratio:488/680;object-fit:cover;margin-bottom:6px}
 .prints b{display:block;font-size:1rem}
+.prints button[aria-pressed=true]{outline:2px solid var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 28%,transparent),0 0 16px color-mix(in srgb,var(--acc) 38%,transparent);background:color-mix(in srgb,var(--acc) 9%,var(--card))}
+.version-prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:7px;padding-top:6px;border-top:1px solid var(--line);font-size:.72rem;color:var(--mute)}
+.version-prices span{display:block;min-width:0;overflow-wrap:anywhere}.version-prices b{display:block;color:var(--ink);font-size:.78rem;font-variant-numeric:tabular-nums}.version-prices .available b{color:var(--good)}
 a{color:var(--acc)}
 #total{font-weight:600}
 @media(max-width:480px){.item{grid-template-columns:76px 1fr}.item>img{width:76px}.prints{grid-template-columns:1fr 1fr}}
@@ -218,9 +221,9 @@ const yr=n=>'x'+String(+n.toFixed(3)).replace(/^0/,'');
 let hareruyaFeed=null;
 const cleanCollector=v=>String(v??'').toLowerCase().replace(/^0+(?=\d)/,'');
 const cleanHarCondition=v=>{const c=String(v??'').toUpperCase().replace(/[+-]/g,'').replace(/\s+/g,'').trim();return c==='EX'?'SP':c};
-function dailyHareruyaPrice(it){
+function dailyHareruyaPrice(it, version=chosen(it)){
   if(!hareruyaFeed?.listings?.length)return null;
-  const p=chosen(it);
+  const p=version;
   if(p.fin==='etched')return null; // The feed does not reliably distinguish etched from regular foil.
   const grade=({NM:'NM',LP:'SP',MP:'MP',HP:'HP',DMG:'DAMAGE'})[it.cond];
   if(!grade)return null;
@@ -237,6 +240,13 @@ function dailyHareruyaPrice(it){
   if(!matches.length)return null;
   matches.sort((a,b)=>Number(a.price_jpy)-Number(b.price_jpy));
   return matches[0];
+}
+function versionPrices(it,q){
+  const h=dailyHareruyaPrice(it,q), conditionCut=cut(it);
+  const tcg=q.usd?peso(q.usd*S.rate*conditionCut):'—';
+  const mid=(num(q.mid)||q.mid)?peso((num(q.mid)||q.mid)*S.rate*conditionCut):'—';
+  const har=h?peso(Number(h.price_jpy)*S.yrate):'—';
+  return {tcg,mid,har,hasHar:!!h};
 }
 function vals(it){const u=chosen(it).usd,m=num(it.mid)||chosen(it).mid,y=num(it.yen)||Number(dailyHareruyaPrice(it)?.price_jpy)||null;
   return{tcg:u?u*S.rate*cut(it):null,mid:m?m*S.rate*cut(it):null,yen:y?y*S.yrate:null,ask:num(it.ask)}}
@@ -424,13 +434,13 @@ return ['tcg','mid','yen','ask'].map(k=>`<div class="line ${k===best?'best':''}"
 <div class="v">${verdict(it)}</div>
 <div class="addrow"><label>Price to use<select class="pay">${payOpts(it)}</select></label><button class="main" data-act="basket">Add to basket</button></div></div>
 <details data-id="${esc(it.id)}-har" ${open.has(it.id+'-har')?'open':''}><summary>Import Hareruya prices</summary><p class="mute" style="margin-top:6px">Open the Hareruya link, select all, copy, then paste here.</p><textarea data-act="har" aria-label="Paste Hareruya results">${esc(it.har?'Pasted. Paste again to replace.':'')}</textarea><div class="ho">${options(it)}</div></details>
-<details data-id="${esc(it.id)}" ${open.has(it.id)||!it.picked?'open':''}><summary>${it.prints.length} versions and finishes</summary>${it.picked?'':'<p class="pickme">Which version is it? Tap the one the seller has. The cheapest is selected for now.</p>'}<div class="prints">${it.prints.map(q=>`<button data-act="pick" data-key="${esc(q.key)}" aria-pressed="${q.key===p.key}"><img loading="lazy" src="${esc(q.img)}" alt=""><b>${q.usd?peso(q.usd*S.rate):'No price'}</b>${esc(label(q))}</button>`).join('')}</div></details></article>`}).join('');
+<details data-id="${esc(it.id)}" ${open.has(it.id)||!it.picked?'open':''}><summary>${it.prints.length} versions and finishes</summary>${it.picked?'':'<p class="pickme">Which version is it? Tap the one the seller has. The cheapest is selected for now.</p>'}<div class="prints">${it.prints.map(q=>{const vp=versionPrices(it,q);return `<button data-act="pick" data-key="${esc(q.key)}" aria-pressed="${q.key===p.key}"><img loading="lazy" src="${esc(q.img)}" alt=""><b>${vp.tcg}</b>${esc(label(q))}<div class="version-prices"><span>TCG<b>${vp.tcg}</b></span><span>ManaBox<b>${vp.mid}</b></span><span class="${vp.hasHar?'available':''}">Hareruya<b>${vp.har}</b></span></div></button>`}).join('')}</div></details></article>`}).join('');
   totals();drawSaved();
 }
 const find=e=>S.items.find(i=>i.id===e.target.closest('.item')?.dataset.id);
 $('items').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const it=find(e);
   if(b.dataset.act==='basket'){if(addBasket(it,b.closest('.item').querySelector('.pay').value)){b.textContent='Added';setTimeout(()=>b.textContent='Add to basket',1200)}return}
-  if(b.dataset.act==='har'&&b.dataset.yen){it.yen=b.dataset.yen;b.closest('details').open=false}else if(b.dataset.act==='del'){S.items=S.items.filter(i=>i!==it)}else if(b.dataset.act==='pick'){it.key=b.dataset.key;it.mid='';const a=it.har&&autoYen(it);it.yen=a?String(a.yen):'';it.picked=true;b.closest('details').open=false}else return;save();draw()});
+  if(b.dataset.act==='har'&&b.dataset.yen){it.yen=b.dataset.yen;b.closest('details').open=false}else if(b.dataset.act==='del'){S.items=S.items.filter(i=>i!==it)}else if(b.dataset.act==='pick'){it.key=b.dataset.key;it.mid='';const a=it.har&&autoYen(it);it.yen=a?String(a.yen):'';it.picked=true}else return;save();draw()});
 $('items').addEventListener('input',e=>{const k=e.target.dataset.act;if(!['ask','mid','yen','cond','har'].includes(k))return;const it=find(e),el=e.target.closest('.item');
   if(k==='har'){it.har=e.target.value.slice(0,60000);el.querySelector('.ho').innerHTML=options(it);save();return}
   it[k]=e.target.value;const {o,best}=outs(it);el.querySelectorAll('.line').forEach(l=>{l.classList.toggle('best',l.dataset.k===best);l.querySelector('.out').innerHTML=o[l.dataset.k]});
