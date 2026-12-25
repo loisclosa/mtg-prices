@@ -129,12 +129,12 @@ async function api(url){
   return r.json();
 }
 function parse(line){
-  let t=line.trim(); if(!t||/^(deck|sideboard|commander|\/\/)/i.test(t)&&!/^commander'?s? /i.test(t))return null;
-  let qty=1,m=t.match(/^(\d+)x?\s+(.+)/i); if(m){qty=Math.max(1,+m[1]);t=m[2]}
-  const foil=/\*F\*/i.test(t); t=t.replace(/\*[A-Z]\*/gi,'').trim();
-  let set='',num='';m=t.match(/^(.*?)\s*[\(\[]([A-Za-z0-9]{2,6})[\)\]]\s*(\S+)?$/);
+  let t=line.trim(); if(!t||/^(deck|sideboard|commander|\\/\\/)/i.test(t)&&!/^commander'?s? /i.test(t))return null;
+  let qty=1,m=t.match(/^(\\d+)x?\\s+(.+)/i); if(m){qty=Math.max(1,+m[1]);t=m[2]}
+  const foilSpecified=/\\*F\\*/i.test(t), foil=foilSpecified; t=t.replace(/\\*[A-Z]\\*/gi,'').trim();
+  let set='',num='';m=t.match(/^(.*?)\\s*[\\(\\[]([A-Za-z0-9]{2,6})[\\)\\]]\\s*(\\S+)?$/);
   if(m){t=m[1];set=m[2].toLowerCase();num=m[3]||''}
-  return{name:t.replace(/"/g,''),qty,set,num,foil};
+  return{name:t.replace(/\"/g,''),qty,set,num,foil,foilSpecified};
 }
 const midFiles={};let midMeta=null;
 const grab=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
@@ -172,10 +172,21 @@ async function prints(name){
   return{name:cards[0].name,prints:out};
 }
 const chosen=it=>it.prints.find(p=>p.key===it.key)||it.prints[0];
+function requestedPrintMatch(prints,w){
+  if(!w.set&&!w.num&&!w.foilSpecified)return null;
+  const exact=prints.filter(p=>(!w.set||p.set===w.set)&&(!w.num||String(p.num).toLowerCase()===String(w.num).toLowerCase())&&(!w.foilSpecified||(p.fin==='foil')===w.foil));
+  if(exact.length)return {key:exact[0].key,level:'exact'};
+  const sameCollector=prints.filter(p=>(!w.set||p.set===w.set)&&(!w.num||String(p.num).toLowerCase()===String(w.num).toLowerCase()));
+  if(sameCollector.length)return {key:sameCollector[0].key,level:'finish-mismatch'};
+  const sameSet=prints.filter(p=>w.set&&p.set===w.set);
+  if(sameSet.length)return {key:sameSet[0].key,level:'set-only'};
+  return {key:null,level:'not-found'};
+}
 function pick(r,w){
-  const P=r.prints, inSet=P.filter(p=>w.set&&p.set===w.set&&(!w.num||p.num===w.num));
-  const pool=inSet.length?inSet:P;
-  return(pool.find(p=>p.usd&&!p.illegal&&(!w.foil||p.fin!=='nonfoil'))||pool.find(p=>!p.illegal)||pool[0]).key;
+  const P=r.prints, match=requestedPrintMatch(P,w);
+  if(match&&match.key)return match.key;
+  const pool=w.set?P.filter(p=>p.set===w.set):P, usable=pool.length?pool:P;
+  return(usable.find(p=>p.usd&&!p.illegal&&(!w.foil||p.fin!=='nonfoil'))||usable.find(p=>!p.illegal)||usable[0]).key;
 }
 let busy=false;
 async function run(work){
@@ -204,7 +215,7 @@ const lookup=fresh=>run(async()=>{
     const r=await prints(w.name);
     if(!r||!r.prints.length){missed.push(lines[i]);continue}
     if(fresh){stash();S.items=[];S.cur=null;fresh=false}
-    S.items.push({id:Date.now()+'-'+i,name:r.name,qty:w.qty,ask:'',mid:'',yen:'',har:'',cond:'NM',picked:!!w.set||r.prints.length===1,key:pick(r,w),prints:r.prints,at:Date.now()});
+    const requested=requestedPrintMatch(r.prints,w); S.items.push({id:Date.now()+'-'+i,name:r.name,qty:w.qty,ask:'',mid:'',yen:'',har:'',cond:'NM',picked:!!w.set||r.prints.length===1,key:pick(r,w),requestedPrint:requested,prints:r.prints,at:Date.now()});
     $('list').value=missed.concat(lines.slice(i+1)).join('\n');draw();save();
   }
   $('list').value=missed.join('\n');
