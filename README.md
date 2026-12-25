@@ -35,7 +35,11 @@ Open the site in Safari or Chrome, then choose **Add to Home Screen** from the s
 
 ### Hareruya prices
 
-Hareruya prices are not loaded automatically. Click **Fill Hareruya prices**, then paste either your Hareruya cart page or one card's search results. Only English cards are used.
+Hareruya prices are updated automatically once a day from the shared watchlist in `hareruya/watchlist.txt`. The workflow searches Hareruya's English listings and publishes the feed at `https://loisclosa.github.io/mtg-prices/hareruya/prices.json`. The site fills a Hareruya price only when the English card name, set, collector number, foil status and selected condition match. Etched foils are left for manual entry because the source feed does not reliably distinguish them from regular foils.
+
+Your existing **Fill Hareruya prices** manual importer remains available. The daily watchlist is shared in the repository; personal saved lists still stay in your browser and are not uploaded automatically.
+
+To change the daily watchlist, edit `hareruya/watchlist.txt`, one card name per line. Keep it to 100 cards or fewer. The initial entries are examples that you can replace.
 
 ## Where the prices come from
 
@@ -57,11 +61,18 @@ Your lists, basket and rates are saved only in your own browser. They are not up
 
 | File | What it does |
 | --- | --- |
-| `index.html` | The whole price checker |
+| `index.html` | The whole price checker, including automatic Hareruya feed matching |
 | `update-mid.mjs` | Downloads the daily Mid prices |
-| `.github/workflows/update.yml` | Runs the daily update and publishes the site |
+| `scripts/scrape-hareruya.mjs` | Uses Playwright to retrieve Hareruya listings for the watchlist |
+| `hareruya/watchlist.txt` | Shared list of card names to monitor |
+| `package.json` | Pins the Playwright dependency |
+| `.github/workflows/update.yml` | Runs both daily price updates and publishes the site |
 
 To update the prices by hand, go to **Actions > Update prices and publish site > Run workflow**.
+
+## Hareruya scraper notes
+
+The Hareruya step uses Playwright to load the public English search page, capture its listing response, then retrieve condition and stock rows through the public request used by Hareruya's own results page. It has no Apify token, paid proxy or external scraping subscription. Hareruya may change or rate-limit its public pages; check the Actions log if a run reports search warnings. If the site blocks automated requests, the existing manual importer remains available.
 
 ## Credits
 
