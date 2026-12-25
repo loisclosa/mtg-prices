@@ -232,7 +232,7 @@ function buildListings(blocks, docs, cardName) {
       set_code: meta.set_code,
       set_name: meta.set_name,
       collector_number: meta.collector_number,
-      foil: String(doc.foil_flg || '').toLowerCase() === '1' || /\\bfoil\\b/i.test(title),
+      foil: String(doc.foil_flg || '').toLowerCase() === '1' || String(title).toLowerCase().includes('foil'),
       language,
       product_id: productId || String(doc.product || ''),
       image_url: doc.image_url || '',
