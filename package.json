@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "scrape:hareruya": "node scripts/scrape-hareruya.mjs"
+    "scrape:hareruya": "node scripts/scrape-hareruya.mjs",
+    "validate:hareruya": "node scripts/validate-hareruya-feed.mjs"
   },
   "devDependencies": {
     "playwright": "1.66.1"
