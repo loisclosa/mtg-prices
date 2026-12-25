@@ -309,7 +309,12 @@ function parseAll(text,it,version=chosen(it)){
   const out=[],p=version,want=wanted(it),re=/【(JP|EN|[A-Z]{2,3})】([^¥￥]{1,260}?)[¥￥]\s*([\d,]+)(?:\s*【([A-Z+-]{1,4})[^:：】]*[:：]\s*(\d+)】)?/g;let m;
   while(m=re.exec(text)){
     const t=m[2];if(!harNames(t).includes(want))continue;
-    const foil=/foil/i.test(t.split('《')[0]),set=((t.match(/》\s*(?:【[^】]*】)?\s*\[([^\]]+)\]/)||[])[1]||'').trim(),no=((t.match(/\((\d+)\)/)||[])[1]||'').replace(/^0+/,'');
+    const foil=/foil/i.test(t.split('《')[0]),set=((t.match(/》\s*(?:【[^】]*】)?\s*\[([^\]]+)\]/)||[])[1]||'').trim();
+    // Hareruya product IDs commonly include the set prefix, e.g. (CLB-004).
+    // Extract only a trailing numeric collector suffix; keep non-numeric IDs unresolved.
+    const rawId=((t.match(/\(([A-Za-z0-9-]+)\)/)||[])[1]||'');
+    const idNumber=rawId.match(/(?:^|-)(\d+)$/);
+    const no=idNumber?idNumber[1].replace(/^0+/,''):(/^\d+$/.test(rawId)?rawId.replace(/^0+/,''):'');
     const hit=set.toLowerCase()===p.set&&foil===(p.fin!=='nonfoil')&&(!no||no===String(p.num).replace(/^0+/,''));
     out.push({lang:m[1],set,no,foil,yen:+m[3].replace(/,/g,''),cond:m[4]||'',stock:m[5]??'',hit});
   }
