@@ -89,8 +89,8 @@ a{color:var(--acc)}
 <section class="panel" id="hrun" hidden>
 <div class="top"><h2 style="font-size:1.1rem">Fill Hareruya prices</h2><button id="hx">Close</button></div>
 <div id="hall"><p style="margin-top:10px"><strong>All at once, from your Hareruya cart</strong></p>
-<p class="mute">Copy your card names, paste them into Hareruya’s card list page and add to cart. Then copy the whole cart page and paste it below. Adding to cart is not buying.</p>
-<div class="row"><button class="main" id="hnames">Copy card names</button><a href="https://www.hareruyamtg.com/en/cart" target="hareruya" rel="noopener" style="align-self:center">Open Hareruya cart</a></div>
+<p class="mute">This copies your card names and opens Hareruya’s card list page. Paste them there, choose English only, and add to cart. Then copy the whole cart page and paste it below. Adding to cart is not buying.</p>
+<div class="row"><button class="main" id="hnames">Copy names and open card list</button><a href="https://www.hareruyamtg.com/en/deck/bulk" target="hareruya" rel="noopener" style="align-self:center">Card list page</a><a href="https://www.hareruyamtg.com/en/cart" target="hareruya" rel="noopener" style="align-self:center">Cart</a></div>
 <label style="margin-top:10px">Paste the whole cart page here<textarea id="cbox" style="min-height:64px"></textarea></label></div>
 <div id="hset"><p style="margin-top:16px"><strong>One by one, for an exact version</strong></p><p class="mute">English cards only. Opens each card for you. Copy the page, come back and paste, and the next card opens by itself.</p>
 <div class="row"><div><label>Skip cards under (₱)<input id="hmin" type="number" inputmode="decimal" min="0" step="50"></label></div><button class="main" id="hstart">Start</button></div></div>
@@ -270,8 +270,8 @@ function cartVersions(it,x){
 }
 $('hnames').onclick=async()=>{
   const t=[...new Set(S.items.map(i=>i.name.split(' // ')[0]))].map(n=>'1 '+n).join('\n');
-  try{await navigator.clipboard.writeText(t);$('hmsg').textContent='Card names copied. Paste them into Hareruya’s card list page.'}
-  catch(e){$('hmsg').textContent='Could not copy on this browser. Type the names in by hand.'}
+  try{await navigator.clipboard.writeText(t)}catch(e){$('hmsg').textContent='Could not copy on this browser. Type the names in by hand.';return}
+  $('hmsg').textContent='Card names copied. Paste them into the big box on Hareruya.';window.open('https://www.hareruyamtg.com/en/deck/bulk','hareruya')
 };
 $('cbox').oninput=e=>{
   const t=e.target.value;if(!t.trim())return;e.target.value='';
