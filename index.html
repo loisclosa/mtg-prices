@@ -45,7 +45,7 @@ details{grid-column:1/-1}summary{cursor:pointer;color:var(--acc)}
 .prints img{width:100%;border-radius:6px;display:block;aspect-ratio:488/680;object-fit:cover;margin-bottom:6px}
 .prints b{display:block;font-size:1rem}.prints button.requested-print{border-color:#d6a84b;box-shadow:0 0 0 2px color-mix(in srgb,#d6a84b 32%,transparent),0 0 15px color-mix(in srgb,#d6a84b 28%,transparent);background:color-mix(in srgb,#d6a84b 8%,var(--card))}.prints button.requested-print[aria-pressed=true]{outline:2px solid #d6a84b;box-shadow:0 0 0 3px color-mix(in srgb,#d6a84b 32%,transparent),0 0 18px color-mix(in srgb,#d6a84b 40%,transparent)}.requested-tag{display:inline-block;margin:0 0 5px;padding:2px 6px;border-radius:5px;background:#d6a84b;color:#17130a;font-size:.68rem;font-weight:700}
 .prints button[aria-pressed=true]{outline:2px solid var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 28%,transparent),0 0 16px color-mix(in srgb,var(--acc) 38%,transparent);background:color-mix(in srgb,var(--acc) 9%,var(--card))}
-.version-prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin-top:7px;padding-top:6px;border-top:1px solid var(--line);font-size:.62rem;letter-spacing:-.025em;color:var(--mute);text-align:center}
+.version-prices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;margin-top:7px;padding-top:6px;border-top:1px solid var(--line);font-size:.62rem;letter-spacing:-.025em;color:var(--mute);text-align:center}
 .version-prices span{display:block;min-width:0;white-space:nowrap;overflow-wrap:normal}.version-prices b{display:block;color:var(--ink);font-size:.72rem;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}.version-prices .available b{color:var(--good)}
 a{color:var(--acc)}
 #total{font-weight:600}
@@ -534,10 +534,11 @@ async function loadCardKingdomFeed(){
     const response=await fetch('cardkingdom/prices.json?ts='+Date.now(),{cache:'no-store'});
     if(!response.ok)throw new Error('HTTP '+response.status);
     cardKingdomFeed=await response.json();
-    cardKingdomMap=new Map((cardKingdomFeed.listings||[]).map(x=>[x.scryfall_id+'|'+(x.foil?'1':'0'),x]));
+    cardKingdomMap=new Map();
+    for(const row of cardKingdomFeed.listings||[]){const key=row.scryfall_id+'|'+(row.foil?'1':'0'),old=cardKingdomMap.get(key);if(!old||Number(row.price_usd)<Number(old.price_usd))cardKingdomMap.set(key,row);}
     for(const it of S.items)for(const p of it.prints){const row=cardKingdomMap.get(p.scryfallId+'|'+(p.fin==='foil'?'1':'0'));if(row&&p.fin!=='etched')p.ck=row.price_usd;}
     const d=new Date(cardKingdomFeed.updated_at);
-    $('cknote').textContent='Local Card Kingdom NM feed: '+Number(cardKingdomFeed.listing_count||0).toLocaleString('en-PH')+' printings · updated '+(isNaN(d)?'recently':d.toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'}))+'. NM only; in-stock English/printing verification is not guaranteed by this feed.';
+    $('cknote').textContent='Local Card Kingdom NM feed: '+Number(cardKingdomFeed.listing_count||0).toLocaleString('en-PH')+' printings · updated '+(isNaN(d)?'recently':d.toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'}))+'. NM only; prices require an exact Scryfall printing ID and matching foil status.';
   }catch(e){$('cknote').textContent='Local Card Kingdom feed unavailable. Run the local refresh command to update it.';}
   draw();
 }
