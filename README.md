@@ -62,7 +62,7 @@ Your browser-saved lists, basket and rates stay in your own browser; they are no
 | File | What it does |
 | --- | --- |
 | `index.html` | The whole price checker, including automatic Hareruya feed matching |
-| `update-mid.mjs` | Downloads the daily Mid prices |
+| `update-mid.mjs` | Downloads TCGplayer Listed Median prices daily |
 | `scripts/scrape-hareruya.mjs` | Uses Playwright to retrieve Hareruya listings for the watchlist |
 | `scripts/validate-hareruya-feed.mjs` | Checks the generated feed has usable printing metadata before deployment |
 | `hareruya/watchlist.txt` | Shared list of card names to monitor |
