@@ -39,6 +39,23 @@ py -m http.server 8000
 Then visit http://localhost:8000 in your browser. Keep the PowerShell window
 open while using the checker. Press Ctrl+C to stop the local server.
 
+## One-click daily use (Windows)
+
+After the one-time setup above, double-click `Start-MTG-Price-Checker.bat`
+in the repository folder. It will:
+
+1. Refresh the local Hareruya feed.
+2. Validate the feed and stop if validation fails.
+3. Start the local web server in a separate Command Prompt window.
+4. Open http://localhost:8000 in your default browser.
+
+Keep the separate server window open while using the checker. Press Ctrl+C
+in that window to stop the server. If port 8000 is already in use, stop the
+older local server first.
+
+The launcher does not upload your Hareruya feed. The generated
+`hareruya/prices.json` remains local and gitignored.
+
 ## Daily use
 
 1. Open PowerShell in the project folder.
