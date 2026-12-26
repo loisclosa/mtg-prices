@@ -7,7 +7,7 @@ echo ==========================================
 echo   MTG Peso Price Checker - Local Launcher
 echo ==========================================
 echo.
-echo This will refresh your local Hareruya feed,
+echo This will refresh your local Hareruya and Card Kingdom feeds,
 echo validate it, and open the local checker.
 echo.
 
@@ -36,7 +36,7 @@ if not exist "node_modules\playwright" (
   goto :fail
 )
 
-echo [1/3] Refreshing Hareruya prices...
+echo [1/4] Refreshing Hareruya prices...
 call npm run scrape:hareruya
 if errorlevel 1 (
   echo.
@@ -45,7 +45,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo [2/3] Validating Hareruya feed...
+echo [2/4] Validating Hareruya feed...
 call npm run validate:hareruya
 if errorlevel 1 (
   echo.
@@ -54,7 +54,17 @@ if errorlevel 1 (
 )
 
 echo.
-echo [3/3] Starting local web server...
+echo [3/4] Refreshing Card Kingdom NM prices...
+call npm run scrape:cardkingdom
+if errorlevel 1 (
+  echo.
+  echo WARNING: Card Kingdom refresh failed. Keeping any previous local feed.
+) else (
+  call npm run validate:cardkingdom
+  if errorlevel 1 echo WARNING: Card Kingdom feed validation failed. Check the local feed before relying on it.
+)
+echo.
+echo [4/4] Starting local web server...
 start "MTG Price Checker - Local Server" /D "%~dp0" cmd /k py -m http.server 8000
 timeout /t 2 /nobreak >nul
 start "" "http://localhost:8000"

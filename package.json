@@ -5,7 +5,9 @@
   "scripts": {
     "scrape:hareruya": "node scripts/scrape-hareruya.mjs",
     "validate:hareruya": "node scripts/validate-hareruya-feed.mjs",
-    "test": "node --test scripts/*.test.mjs"
+    "test": "node --test scripts/*.test.mjs",
+    "scrape:cardkingdom": "node scripts/scrape-cardkingdom.mjs",
+    "validate:cardkingdom": "node scripts/validate-cardkingdom-feed.mjs"
   },
   "devDependencies": {
     "playwright": "1.66.1"
