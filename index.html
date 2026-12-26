@@ -74,7 +74,7 @@ a{color:var(--acc)}
 <aside id="saved" aria-label="Saved lists"><div class="bhead"><h2>Saved lists</h2><button id="sclose">Close</button></div><div class="sform" id="sform"></div><div id="slist"></div></aside>
 <main>
 <div class="top"><h1>MTG Peso Price Checker</h1><button id="sbtn" style="white-space:nowrap">Saved lists</button></div>
-<p class="mute">Compare TCGplayer, ManaBox Mid, Hareruya and a face-to-face price side by side, in pesos. TCGplayer market prices come from Scryfall once a day.</p>
+<p class="mute">Compare TCGplayer Market Price, TCGplayer Listed Median, Hareruya and a face-to-face price side by side, in pesos. TCGplayer Market Price comes from Scryfall; Listed Median comes from TCGCSV's TCGplayer price data.</p>
 <section class="panel">
 <label>New list, one card per line. Get prices replaces the cards below.
 <textarea id="list" placeholder="Sol Ring&#10;2 Lightning Bolt&#10;1 Arcane Signet (CMM) 367"></textarea></label>
@@ -283,7 +283,7 @@ function versionPrices(it,q){
 }
 function vals(it){const u=chosen(it).usd,m=num(it.mid)||chosen(it).mid,y=num(it.yen)||Number(dailyHareruyaPrice(it)?.price_jpy)||null;
   return{tcg:u?u*S.rate*cut(it):null,mid:m?m*S.rate*cut(it):null,yen:y?y*S.yrate:null,ask:num(it.ask)}}
-const LABEL={tcg:'TCG market',mid:'ManaBox Mid',yen:'Hareruya',ask:'Face to face'};
+const LABEL={tcg:'TCG Market',mid:'TCG Listed Median',yen:'Hareruya',ask:'Face to face'};
 const cheapest=v=>Object.keys(v).filter(k=>v[k]).sort((a,b)=>v[a]-v[b])[0];
 function outs(it){const v=vals(it),best=cheapest(v),n=Object.values(v).filter(Boolean).length,o={};
   const c=S.cond[it.cond]!==100?` x${S.cond[it.cond]}%`:'';
@@ -294,7 +294,7 @@ function outs(it){const v=vals(it),best=cheapest(v),n=Object.values(v).filter(Bo
 function midWarn(it){
   const v=vals(it);if(!v.mid||!v.tcg)return'';
   const gap=v.mid-v.tcg,pct=(v.mid/v.tcg-1)*100;if(pct<20||gap<50)return'';
-  return`<div class="verdict okay">Mid is ${pct.toFixed(0)}% above what this card sells for<br><span style="font-weight:400">Asking prices may be pushing it up. By TCG market it would be ${peso(v.tcg)}, or ${peso(gap)} less.</span></div>`;
+  return`<div class="verdict okay">Listed Median is ${pct.toFixed(0)}% above TCG Market Price<br><span style="font-weight:400">Active listing prices may be higher than recent sales. TCG Market Price is ${peso(v.tcg)}, or ${peso(gap)} less.</span></div>`;
 }
 function verdict(it){
   const v=vals(it),a=v.ask;if(!a)return'';
@@ -506,7 +506,7 @@ return ['tcg','mid','yen','ask'].map(k=>`<div class="line ${k===best?'best':''}"
 <div class="v">${verdict(it)}</div>
 <div class="addrow"><label>Price to use<select class="pay">${payOpts(it)}</select></label><button class="main" data-act="basket">Add to basket</button></div></div>
 <details data-id="${esc(it.id)}-har" ${open.has(it.id+'-har')?'open':''}><summary>Import Hareruya prices</summary><p class="mute" style="margin-top:6px">Open the Hareruya link, select all, copy, then paste here.</p><textarea data-act="har" aria-label="Paste Hareruya results">${esc(it.har?'Pasted. Paste again to replace.':'')}</textarea><div class="ho">${options(it)}</div></details>
-<details data-id="${esc(it.id)}" ${open.has(it.id)||!it.picked?'open':''}><summary>${it.prints.length} versions and finishes</summary>${it.picked?'':'<p class="pickme">Which version is it? Tap the one the seller has. The cheapest is selected for now.</p>'}<div class="prints">${[...it.prints].sort((a,b)=>(a.key===it.requestedPrint?.key?-1:0)-(b.key===it.requestedPrint?.key?-1:0)).map(q=>{const vp=versionPrices(it,q),priority=q.key===it.requestedPrint?.key;return `<button class="${priority?'requested-print':''}" data-act="pick" data-key="${esc(q.key)}" aria-pressed="${q.key===p.key}"><img loading="lazy" src="${esc(q.img)}" alt="">${priority?'<small class="requested-tag">Requested printing</small>':''}<b>${vp.tcg}</b>${esc(label(q))}<div class="version-prices"><span>TCG<b>${vp.tcg}</b></span><span>ManaBox<b>${vp.mid}</b></span><span class="${vp.hasHar?'available':''}">Hareruya<b>${vp.har}</b></span></div></button>`}).join('')}</div></details></article>`}).join('');
+<details data-id="${esc(it.id)}" ${open.has(it.id)||!it.picked?'open':''}><summary>${it.prints.length} versions and finishes</summary>${it.picked?'':'<p class="pickme">Which version is it? Tap the one the seller has. The cheapest is selected for now.</p>'}<div class="prints">${[...it.prints].sort((a,b)=>(a.key===it.requestedPrint?.key?-1:0)-(b.key===it.requestedPrint?.key?-1:0)).map(q=>{const vp=versionPrices(it,q),priority=q.key===it.requestedPrint?.key;return `<button class="${priority?'requested-print':''}" data-act="pick" data-key="${esc(q.key)}" aria-pressed="${q.key===p.key}"><img loading="lazy" src="${esc(q.img)}" alt="">${priority?'<small class="requested-tag">Requested printing</small>':''}<b>${vp.tcg}</b>${esc(label(q))}<div class="version-prices"><span>TCG<b>${vp.tcg}</b></span><span>Listed Median<b>${vp.mid}</b></span><span class="${vp.hasHar?'available':''}">Hareruya<b>${vp.har}</b></span></div></button>`}).join('')}</div></details></article>`}).join('');
   totals();drawSaved();
 }
 const find=e=>S.items.find(i=>i.id===e.target.closest('.item')?.dataset.id);
@@ -526,7 +526,7 @@ $('conds').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){S.cond[e.targe
 $('tol').oninput=e=>{S.tol=Math.max(0,parseFloat(e.target.value)||0);save();draw()};
 async function rate(){try{const d=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(d.rates.PHP>0){S.fx=d.rates.PHP;if(d.rates.JPY>0)S.yfx=d.rates.PHP/d.rates.JPY;save()}}catch(e){}note()}
 startCleanWorkspace();$('rate').value=S.rate;$('tol').value=S.tol;draw();drawBasket();note();rate();
-midReady.then(()=>{const d=midMeta&&new Date(midMeta.updated.replace(/([+-]\d\d)(\d\d)$/,'$1:$2'));$('midnote').textContent=midMeta?`Mid prices fill in by themselves${isNaN(d)?'':', last updated '+d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})}. Type over one to change it.`:'Mid prices only fill in by themselves on the online version. Here, type them from ManaBox.'});
+midReady.then(()=>{const d=midMeta&&new Date(midMeta.updated.replace(/([+-]\d\d)(\d\d)$/,'$1:$2'));$('midnote').textContent=midMeta?`Mid prices fill in by themselves${isNaN(d)?'':', last updated '+d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})}. Type over one to change it.`:'TCG Listed Median prices only fill in by themselves on the online version. Here, type them manually.'});
 async function loadHareruyaFeed(){
   try{
     const response=await fetch('hareruya/prices.json?ts='+Date.now(),{cache:'no-store'});
