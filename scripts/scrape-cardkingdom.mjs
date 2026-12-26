@@ -31,7 +31,7 @@ for (const row of payload.data) {
     stock: nmQty > 0 ? nmQty : retailQty,
     product_id: row.id,
     sku: row.sku || '',
-    url: row.url ? 'https://www.cardkingdom.com/' + String(row.url).replace(/^\\//, '') : ''
+    url: row.url ? 'https://www.cardkingdom.com/' + String(row.url).replace(/^\//, '') : ''
   });
 }
 if (!listings.length) throw new Error('No in-stock NM Card Kingdom printings with Scryfall IDs were found.');
