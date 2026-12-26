@@ -16,12 +16,17 @@ if (!Array.isArray(payload.data) || payload.data.length === 0) {
   throw new Error('Card Kingdom JSON does not contain a non-empty data array.');
 }
 
+const parseFoil = value => {
+  if (typeof value === 'boolean') return value;
+  return String(value ?? '').trim().replace(/^\\+/, '').toLowerCase() === 'true';
+};
+
 const listings = [];
 let skippedNoId = 0, skippedNoStockOrPrice = 0;
 for (const row of payload.data) {
   const id = typeof row.scryfall_id === 'string' ? row.scryfall_id : '';
   if (!id) { skippedNoId++; continue; }
-  const foil = row.is_foil === true || row.is_foil === 'true';
+  const foil = parseFoil(row.is_foil);
   const cv = row.condition_values || {};
   const nmQty = Number(cv.nm_qty ?? 0);
   const nmPrice = Number(cv.nm_price ?? 0);
