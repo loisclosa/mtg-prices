@@ -30,14 +30,14 @@ permitted by Hareruya's terms and applicable rules; do not bypass access control
 
 ## Refresh Card Kingdom prices locally
 
-Run:
+Download/replace `cardkingdom/pricelist.json` in your browser, then run:
 
 ```powershell
 npm run scrape:cardkingdom
 npm run validate:cardkingdom
 ```
 
-The script downloads Card Kingdom's published singles pricelist and keeps only records with a Scryfall printing ID, a usable Near Mint retail price, and in-stock quantity. It matches Scryfall printing IDs and foil status; etched foils and records without a Scryfall ID are not matched. NM prices are not adjusted by the condition selector. The generated `cardkingdom/prices.json` is gitignored and is not included in GitHub Pages deployments. Card Kingdom prices always use NM and are converted with the existing USD/PHP rate.
+First download Card Kingdom's JSON pricelist in your browser from https://api.cardkingdom.com/api/v2/pricelist and save it as `cardkingdom/pricelist.json`. The importer reads that local file and keeps only records with a Scryfall printing ID, an NM price (`condition_values.nm_price`), and NM stock (`condition_values.nm_qty > 0`). It never substitutes another condition or generic retail price. It matches Scryfall printing IDs and foil status; etched foils and records without a Scryfall ID are not matched. NM prices are not adjusted by the condition selector. The generated `cardkingdom/prices.json` is gitignored and is not included in GitHub Pages deployments. Card Kingdom prices always use NM and are converted with the existing USD/PHP rate.
 
 ## Open the checker
 
