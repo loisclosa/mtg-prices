@@ -37,7 +37,7 @@ npm run scrape:cardkingdom
 npm run validate:cardkingdom
 ```
 
-The script downloads Card Kingdom's published singles pricelist and keeps only records with a Scryfall printing ID, a usable Near Mint retail price, and in-stock quantity. The generated `cardkingdom/prices.json` is gitignored and is not included in GitHub Pages deployments. Card Kingdom prices always use NM and are converted with the existing USD/PHP rate.
+The script downloads Card Kingdom's published singles pricelist and keeps only records with a Scryfall printing ID, a usable Near Mint retail price, and in-stock quantity. It matches Scryfall printing IDs and foil status; etched foils and records without a Scryfall ID are not matched. NM prices are not adjusted by the condition selector. The generated `cardkingdom/prices.json` is gitignored and is not included in GitHub Pages deployments. Card Kingdom prices always use NM and are converted with the existing USD/PHP rate.
 
 ## Open the checker
 
