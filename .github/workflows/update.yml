@@ -28,7 +28,7 @@ jobs:
         run: npm test
 
       - name: Validate scraper syntax
-        run: node --check scripts/scrape-hareruya.mjs
+        run: node --check scripts/scrape-hareruya.mjs && node --check scripts/scrape-cardkingdom.mjs
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -51,7 +51,7 @@ jobs:
         with:
           node-version: 22
 
-      # Restore the public ManaBox reference-price data.
+      # Refresh the public TCGplayer Listed Median reference-price data.
       # This updates only the mid/ data directory; it does not scrape or publish Hareruya.
       - uses: actions/cache@v6
         with:
@@ -59,7 +59,7 @@ jobs:
           key: mid-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: mid-
 
-      - name: Update ManaBox reference prices
+      - name: Update TCGplayer Listed Median prices
         run: node update-mid.mjs
 
       # Build only the public checker. The private Hareruya feed is gitignored

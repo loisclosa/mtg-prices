@@ -1,6 +1,6 @@
 # Run MTG Peso Price Checker locally (Windows)
 
-This keeps the Hareruya price feed on your computer. GitHub stores the application
+This keeps the Hareruya and Card Kingdom price feeds on your computer. GitHub stores the application
 source code, but GitHub Actions no longer scrapes Hareruya or publishes the
 Hareruya feed to GitHub Pages.
 
@@ -28,6 +28,17 @@ ignored by Git and is not included in GitHub Pages deployments.
 The scraper accesses Hareruya's public search pages. Use it only in a way
 permitted by Hareruya's terms and applicable rules; do not bypass access controls.
 
+## Refresh Card Kingdom prices locally
+
+Run:
+
+```powershell
+npm run scrape:cardkingdom
+npm run validate:cardkingdom
+```
+
+The script downloads Card Kingdom's published singles pricelist and keeps only records with a Scryfall printing ID, a usable Near Mint retail price, and in-stock quantity. It matches Scryfall printing IDs and foil status; etched foils and records without a Scryfall ID are not matched. NM prices are not adjusted by the condition selector. The generated `cardkingdom/prices.json` is gitignored and is not included in GitHub Pages deployments. Card Kingdom prices always use NM and are converted with the existing USD/PHP rate.
+
 ## Open the checker
 
 In the same PowerShell window, run:
@@ -54,7 +65,7 @@ in that window to stop the server. If port 8000 is already in use, stop the
 older local server first.
 
 The launcher does not upload your Hareruya feed. The generated
-`hareruya/prices.json` remains local and gitignored.
+`hareruya/prices.json` and `cardkingdom/prices.json` remain local and gitignored.
 
 ## Daily use
 
@@ -68,7 +79,7 @@ We can add Windows Task Scheduler automation after the local setup is verified.
 
 ## Privacy
 
-- Do not commit `hareruya/prices.json`; it is locally generated and gitignored.
+- Do not commit `hareruya/prices.json` or `cardkingdom/prices.json`; they are locally generated and gitignored.
 - Do not upload your local feed to GitHub or another public host.
 - The public GitHub Pages site will continue to work without the private daily
   Hareruya feed. Its manual Hareruya importer remains available.
