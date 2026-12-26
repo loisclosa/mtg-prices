@@ -7,7 +7,7 @@ echo ==========================================
 echo   MTG Peso Price Checker - Local Launcher
 echo ==========================================
 echo.
-echo This will refresh your local Hareruya and Card Kingdom feeds,
+echo This will refresh Hareruya and import your downloaded Card Kingdom feed,
 echo validate it, and open the local checker.
 echo.
 
@@ -54,11 +54,11 @@ if errorlevel 1 (
 )
 
 echo.
-echo [3/4] Refreshing Card Kingdom NM prices...
+echo [3/4] Importing Card Kingdom NM prices...
 call npm run scrape:cardkingdom
 if errorlevel 1 (
   echo.
-  echo WARNING: Card Kingdom refresh failed. Keeping any previous local feed.
+  echo WARNING: Card Kingdom import failed. Check cardkingdom\pricelist.json; keeping any previous local feed.
 ) else (
   call npm run validate:cardkingdom
   if errorlevel 1 echo WARNING: Card Kingdom feed validation failed. Check the local feed before relying on it.
