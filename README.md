@@ -7,7 +7,7 @@ Compare Magic: The Gathering card prices in Philippine pesos before you buy, whe
 ## What it does
 
 - Shows every version of a card, including foils, with pictures and prices
-- Compares four prices side by side: TCGplayer market, ManaBox Mid, Hareruya and face to face
+- Compares four prices side by side: TCGplayer market, TCGplayer Listed Median, Hareruya and face to face
 - Converts using the rates local sellers use, such as x50 for dollars and x.45 for yen
 - Tells you if a seller's price is good, fair or overpriced, and what rate they are really charging
 - Warns you when Mid is far above what a card actually sells for
@@ -46,7 +46,7 @@ To change the daily watchlist, edit `hareruya/watchlist.txt`, one card name per 
 | Price | Source | Updated |
 | --- | --- | --- |
 | TCG market | [Scryfall](https://scryfall.com) | Daily |
-| ManaBox Mid | TCGplayer Mid, from [TCGCSV](https://tcgcsv.com) | Daily, around 5 AM Manila time |
+| TCGplayer Listed Median | TCGplayer price data, distributed by [TCGCSV](https://tcgcsv.com) | Daily, around 5 AM Manila time |
 | Hareruya | Hareruya English listings + manual override | Daily |
 | Face to face | Typed by you | When you add it |
 | Bank exchange rate | [ExchangeRate-API](https://www.exchangerate-api.com) | Daily |
@@ -62,7 +62,7 @@ Your browser-saved lists, basket and rates stay in your own browser; they are no
 | File | What it does |
 | --- | --- |
 | `index.html` | The whole price checker, including automatic Hareruya feed matching |
-| `update-mid.mjs` | Downloads the daily Mid prices |
+| `update-mid.mjs` | Downloads TCGplayer Listed Median prices daily |
 | `scripts/scrape-hareruya.mjs` | Uses Playwright to retrieve Hareruya listings for the watchlist |
 | `scripts/validate-hareruya-feed.mjs` | Checks the generated feed has usable printing metadata before deployment |
 | `hareruya/watchlist.txt` | Shared list of card names to monitor |
@@ -79,4 +79,4 @@ The Hareruya step uses Playwright to load the public English search page, captur
 
 Thanks to [Scryfall](https://scryfall.com) for card data and images, and to [TCGCSV](https://tcgcsv.com) for the daily TCGplayer prices.
 
-This is an unofficial fan project. It is not affiliated with or endorsed by Wizards of the Coast, TCGplayer, ManaBox, Scryfall or Hareruya. Magic: The Gathering is property of Wizards of the Coast.
+This is an unofficial fan project. It is not affiliated with or endorsed by Wizards of the Coast, TCGplayer, TCGplayer, Scryfall or Hareruya. Magic: The Gathering is property of Wizards of the Coast.
