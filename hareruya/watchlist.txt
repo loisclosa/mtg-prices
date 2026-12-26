@@ -1,6 +1,6 @@
-# One card name per line. Edit this list to choose what the daily scraper monitors.
-# Your browser's private saved lists stay private and are not automatically uploaded.
-# Keep the list to 100 cards or fewer to stay within a reasonable daily scrape.
+# One card name per line. Local scraper watchlist for your two decks.
+# Unique card names only; quantities are not needed.
+# Maximum processed cards: 200. Generated Hareruya prices remain local-only.
 Amalia Benavides Aguirre
 Soul Warden
 Soul's Attendant
@@ -71,3 +71,40 @@ Witch Enchanter
 Gemstone Caverns
 Teferi's Protection
 Idolized
+Abundant Countryside
+Arid Mesa
+Bleachbone Verge
+Bloodstained Mire
+Brightclimb Pathway
+City of Brass
+Demonic Tutor
+Eiganjo Castle
+Federation Outpost
+Fetid Heath
+Flare of Malice
+Flooded Strand
+Kaya's Guile
+Lazotep Quarry
+Mana Confluence
+Multiversal Passage
+Ocelot Pride
+Orcish Bowmasters
+Path to Exile
+Plains
+Plaza of Heroes
+Polluted Delta
+Prismatic Vista
+Reflecting Pool
+Scrubland
+Shadowy Backstreet
+Shattered Sanctum
+Sheoldred's Edict
+Shizo, Death's Storehouse
+Silent Clearing
+Starting Town
+Swamp
+Tainted Field
+Tainted Pact
+Takenuma, Abandoned Mire
+Verdant Catacombs
+Windswept Heath
