@@ -58,7 +58,10 @@ echo [3/4] Refreshing Card Kingdom NM prices...
 call npm run scrape:cardkingdom
 if errorlevel 1 (
   echo.
-  echo ERROR: Card Kingdom refresh failed. The checker will still be available without Card Kingdom prices.
+  echo WARNING: Card Kingdom refresh failed. Keeping any previous local feed.
+) else (
+  call npm run validate:cardkingdom
+  if errorlevel 1 echo WARNING: Card Kingdom feed validation failed. Check the local feed before relying on it.
 )
 echo.
 echo [4/4] Starting local web server...
