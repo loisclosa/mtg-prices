@@ -68,11 +68,15 @@ a{color:var(--acc)}
 #basket,#saved{position:fixed;left:0;right:0;bottom:0;z-index:10;max-height:85vh;border-radius:14px 14px 0 0;box-shadow:0 0 0 100vmax rgba(0,0,0,.45);visibility:hidden;transform:translateY(100%);transition:transform .2s,visibility .2s}
 #basket.open,#saved.open{visibility:visible;transform:none}.bfoot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){#basket,#saved{transition:none}}
+
+#deck-view textarea{min-height:210px}#deck-results{margin-top:16px}.deck-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.deck-card{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card)}.deck-card h3{margin:0 0 8px}.deck-total{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.deck-total:last-child{border:0}.deck-missing{color:var(--mute);font-size:.85rem}.deck-items{width:100%;border-collapse:collapse;margin-top:10px;font-size:.88rem}.deck-items th,.deck-items td{padding:7px 5px;text-align:left;border-bottom:1px solid var(--line)}.deck-items td:last-child,.deck-items th:last-child{text-align:right}@media(max-width:620px){.deck-summary{grid-template-columns:1fr}.deck-items{font-size:.78rem}}
 </style>
 </head>
 <body><div class="wrap">
 <aside id="saved" aria-label="Saved lists"><div class="bhead"><h2>Saved lists</h2><button id="sclose">Close</button></div><div class="sform" id="sform"></div><div id="slist"></div></aside>
 <main>
+<div class="row" style="margin:10px 0"><button id="tab-checker" class="main">Single-card checker</button><button id="tab-decks">Decklist Analyzer</button></div>
+<div id="checker-view">
 <div class="top"><h1>MTG Peso Price Checker</h1><button id="sbtn" style="white-space:nowrap">Saved lists</button></div>
 <p class="mute">Compare TCGplayer Market Price, TCGplayer Listed Median, Hareruya and a face-to-face price side by side, in pesos. TCGplayer Market Price comes from Scryfall; Listed Median comes from TCGCSV's TCGplayer price data.</p>
 <section class="panel">
@@ -105,6 +109,15 @@ a{color:var(--acc)}
 </section>
 <p id="total" style="margin-top:16px"></p>
 <div id="items"></div>
+<section id="deck-view" class="panel" hidden>
+<div class="top"><div><h1>Decklist Analyzer</h1><p class="mute">Compare two Commander decklists using the prices available in your local checker.</p></div><button id="deck-back">Back to checker</button></div>
+<div class="row"><label>Deck 1 name<input id="deck1-name" value="Deck 1"></label><label>Deck 2 name<input id="deck2-name" value="Deck 2"></label></div>
+<div class="row" style="align-items:start"><label style="flex:1">Deck 1 list<textarea id="deck1-list" placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;2 Swords to Plowshares"></textarea></label><label style="flex:1">Deck 2 list<textarea id="deck2-list" placeholder="1 Command Tower&#10;1 Lightning Greaves&#10;1 Path to Exile"></textarea></label></div>
+<p class="mute">One card per line. Supports quantities, set codes and collector numbers, e.g. <code>1 Sol Ring (CMM) 396</code>. A line with <code>*F*</code> requests foil. Card lookups use Scryfall; prices use your local feeds where available.</p>
+<div class="row"><button id="deck-analyze" class="main">Analyze both decks</button><button id="deck-clear">Clear lists</button></div>
+<p id="deck-status" role="status" class="mute"></p>
+<div id="deck-results"></div>
+</section>
 </main>
 <aside id="basket" aria-label="Basket"><div class="bhead"><h2>Basket</h2><button id="bclose">Close</button></div><div id="blist"></div>
 <div class="bfoot"><div class="big"><span>Card subtotal</span><span id="btotal"></span></div><p class="mute" id="bnote"></p><div class="landed-inputs"><label>Shipping (₱)<input id="bship" type="number" min="0" step="1" inputmode="decimal"></label><label>Other fees (₱)<input id="bfees" type="number" min="0" step="1" inputmode="decimal"></label></div><div class="landed-total"><span>Estimated landed total</span><span id="blanded">₱0</span></div><p class="mute">Shipping and fees are allocated proportionally by card value. Enter actual order costs; this is an estimate, not a customs calculation.</p><div class="row"><button id="bcopy">Copy list</button><button id="bclear">Clear</button></div><p class="mute" id="bmsg" role="status"></p></div></aside></div>
@@ -562,4 +575,60 @@ async function loadHareruyaFeed(){
 }
 loadHareruyaFeed();
 loadCardKingdomFeed();
+
+const deckSources=[['tcg','TCG Market'],['mid','TCG Listed Median'],['ck','Card Kingdom NM'],['yen','Hareruya']];
+function deckPriceMap(item,version){
+  const condition={...item,cond:'NM'}, h=dailyHareruyaPrice(condition,version);
+  const ck=cardKingdomPrice(version);
+  return {
+    tcg:version.usd?version.usd*S.rate:null,
+    mid:num(version.mid)?Number(version.mid)*S.rate:null,
+    ck:ck?Number(ck.price_usd)*S.rate:null,
+    yen:h?Number(h.price_jpy)*S.yrate:null
+  };
+}
+function deckMoney(n){return n==null?'—':peso(n)}
+function deckRender(name,rows,missing){
+  const sums={};for(const [key] of deckSources)sums[key]=rows.reduce((t,r)=>t+(r.prices[key]||0)*r.qty,0);
+  const available=deckSources.filter(([k])=>rows.some(r=>r.prices[k]));
+  const mixed=rows.reduce((t,r)=>{const options=Object.values(r.prices).filter(v=>v>0);return t+(options.length?Math.min(...options)*r.qty:0)},0);
+  const counts=Object.fromEntries(deckSources.map(([k])=>[k,rows.filter(r=>r.prices[k]).length]));
+  return `<div class="deck-card"><h3>${esc(name)}</h3><p class="mute">${rows.reduce((n,r)=>n+r.qty,0)} cards · ${rows.length} unique names · ${missing.length} not found</p>
+  ${deckSources.map(([k,label])=>`<div class="deck-total"><span>${label} <small class="mute">(${counts[k]}/${rows.length} priced)</small></span><b>${deckMoney(counts[k]?sums[k]:null)}</b></div>`).join('')}
+  <div class="deck-total"><strong>Cheapest mixed-source estimate</strong><strong>${deckMoney(mixed)}</strong></div>
+  <p class="deck-missing">Mixed estimate chooses the lowest available source per card. Shipping, fees, seller minimums and stock grouping are not included yet.</p>
+  ${missing.length?`<p class="deck-missing">Not found: ${missing.map(esc).join(', ')}</p>`:''}
+  <table class="deck-items"><thead><tr><th>Card / selected printing</th><th>Best source</th><th>Unit</th></tr></thead><tbody>${rows.map(r=>{const options=Object.entries(r.prices).filter(([,v])=>v>0).sort((a,b)=>a[1]-b[1]),best=options[0];return `<tr><td>${r.qty} × ${esc(r.name)}<br><small class="mute">${esc(label(r.version))}</small></td><td>${best?esc(LABEL[best[0]]):'No price'}</td><td>${best?peso(best[1]):'—'}</td></tr>`}).join('')}</tbody></table></div>`;
+}
+async function analyzeDeck(name,list){
+  const lines=list.split('\n').filter(line=>parse(line)),rows=[],missing=[];
+  for(let i=0;i<lines.length;i++){
+    const w=parse(lines[i]);if(!w)continue;
+    $('deck-status').textContent=`${name}: looking up ${i+1} of ${lines.length} — ${w.name}`;
+    const result=await prints(w.name);
+    if(!result?.prints?.length){missing.push(w.name);continue}
+    const key=pick(result,w),version=result.prints.find(p=>p.key===key)||result.prints[0];
+    const item={name:result.name,qty:w.qty,cond:'NM',prints:result.prints,key:version.key};
+    rows.push({name:result.name,qty:w.qty,version,prices:deckPriceMap(item,version)});
+  }
+  return {rows,missing};
+}
+$('tab-checker').onclick=()=>{ $('checker-view').hidden=false;$('deck-view').hidden=true;$('tab-checker').classList.add('main');$('tab-decks').classList.remove('main')};
+$('tab-decks').onclick=()=>{ $('checker-view').hidden=true;$('deck-view').hidden=false;$('tab-decks').classList.add('main');$('tab-checker').classList.remove('main')};
+$('deck-back').onclick=()=>$('tab-checker').click();
+$('deck-clear').onclick=()=>{$('deck1-list').value='';$('deck2-list').value='';$('deck-results').innerHTML='';$('deck-status').textContent='Decklists cleared.'};
+$('deck-analyze').onclick=async()=>{
+ if(busy)return;
+ const a=$('deck1-list').value,b=$('deck2-list').value;
+ if(!a.trim()&&!b.trim()){$('deck-status').textContent='Paste at least one decklist first.';return}
+ busy=true;$('deck-analyze').disabled=true;$('deck-results').innerHTML='';
+ try{
+  const one=await analyzeDeck($('deck1-name').value||'Deck 1',a);
+  const two=await analyzeDeck($('deck2-name').value||'Deck 2',b);
+  $('deck-results').innerHTML='<div class="deck-summary">'+deckRender($('deck1-name').value||'Deck 1',one.rows,one.missing)+deckRender($('deck2-name').value||'Deck 2',two.rows,two.missing)+'</div>';
+  $('deck-status').textContent='Analysis complete. Prices reflect the currently selected/automatically chosen printing and Near Mint condition.';
+ }catch(e){$('deck-status').textContent=e.message||'Could not complete deck analysis.'}
+ finally{busy=false;$('deck-analyze').disabled=false}
+};
+
 </script></body></html>
