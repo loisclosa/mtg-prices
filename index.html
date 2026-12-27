@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MTG Peso Price Checker</title>
 <style>
-:root{--bg:#f3f5f2;--card:#fff;--ink:#17211c;--mute:#5b6861;--line:#d5dcd7;--acc:#1f6b4a;--good:#1a6b3c;--goodbg:#dff2e6;--ok:#7a5200;--okbg:#fbeecb;--bad:#a3261d;--badbg:#fbe1de}
-@media(prefers-color-scheme:dark){:root{--bg:#121714;--card:#1b221e;--ink:#e8eeea;--mute:#9daba3;--line:#334039;--acc:#58b88a;--good:#86dba8;--goodbg:#173625;--ok:#f0c766;--okbg:#3a2e10;--bad:#ff9f96;--badbg:#431c19}}
+:root{color-scheme:dark;--bg:#191835;--card:#22213f;--ink:#ffffff;--mute:#a8a8c2;--line:#383753;--acc:#4db1ff;--acc-strong:#7876fd;--good:#72c8ff;--goodbg:#142d4b;--ok:#b8b5ff;--okbg:#302d62;--bad:#ff9da8;--badbg:#48263f;--grey:#77838f;--white:#ffffff}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{max-width:920px;margin:0 auto;padding:20px 16px 60px}
@@ -70,6 +69,23 @@ a{color:var(--acc)}
 @media(prefers-reduced-motion:reduce){#basket,#saved{transition:none}}
 
 #deck-view textarea{min-height:210px}#deck-results{margin-top:16px}.deck-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.deck-card{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card)}.deck-card h3{margin:0 0 8px}.deck-total{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.deck-total:last-child{border:0}.deck-missing{color:var(--mute);font-size:.85rem}.deck-items{width:100%;border-collapse:collapse;margin-top:10px;font-size:.88rem}.deck-items th,.deck-items td{padding:7px 5px;text-align:left;border-bottom:1px solid var(--line)}.deck-items td:last-child,.deck-items th:last-child{text-align:right}@media(max-width:620px){.deck-summary{grid-template-columns:1fr}.deck-items{font-size:.78rem}}
+
+/* Blue / purple foundation theme */
+body{font-family:"Barlow","Raleway",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3,.price,.bfoot .big{font-family:"Barlow",system-ui,sans-serif}
+.mute,label,.deck-missing{font-family:"Raleway",system-ui,sans-serif}
+.panel,.item,#basket,#saved,.deck-card{background:var(--card);border-color:var(--line);box-shadow:0 8px 24px rgba(5,7,28,.16)}
+button{transition:background-color .16s ease,border-color .16s ease,transform .16s ease}
+button:hover:not(:disabled){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+button.main{background:var(--acc);border-color:var(--acc);color:#10172e}
+button.main:hover:not(:disabled){background:#78c5ff;border-color:#78c5ff}
+a,summary{color:var(--acc)}
+.line.best,.sl.on{border-color:var(--acc-strong);background:color-mix(in srgb,var(--acc-strong) 13%,var(--card))}
+.prints button[aria-pressed=true]{outline-color:var(--acc-strong);border-color:var(--acc-strong);background:color-mix(in srgb,var(--acc-strong) 13%,var(--card))}
+.verdict.good{color:#a8e0ff;background:#153654}.verdict.okay{color:#d2d0ff;background:#302d62}.verdict.bad{color:#ffb6bf;background:#48263f}
+input:focus,textarea:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+#bbar{background:var(--acc);color:#10172e}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
 </style>
 </head>
 <body><div class="wrap">
