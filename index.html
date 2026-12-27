@@ -591,7 +591,7 @@ function deckMoney(n){return n==null?'—':peso(n)}
 function deckRender(name,rows,missing){
   const sums={};for(const [key] of deckSources)sums[key]=rows.reduce((t,r)=>t+(r.prices[key]||0)*r.qty,0);
   const available=deckSources.filter(([k])=>rows.some(r=>r.prices[k]));
-  const mixed=rows.reduce((t,r)=>t+(Math.min(...Object.values(r.prices).filter(v=>v>0))||0)*r.qty,0);
+  const mixed=rows.reduce((t,r)=>{const options=Object.values(r.prices).filter(v=>v>0);return t+(options.length?Math.min(...options)*r.qty:0)},0);
   const counts=Object.fromEntries(deckSources.map(([k])=>[k,rows.filter(r=>r.prices[k]).length]));
   return `<div class="deck-card"><h3>${esc(name)}</h3><p class="mute">${rows.reduce((n,r)=>n+r.qty,0)} cards · ${rows.length} unique names · ${missing.length} not found</p>
   ${deckSources.map(([k,label])=>`<div class="deck-total"><span>${label} <small class="mute">(${counts[k]}/${rows.length} priced)</small></span><b>${deckMoney(counts[k]?sums[k]:null)}</b></div>`).join('')}
@@ -623,10 +623,8 @@ $('deck-analyze').onclick=async()=>{
  if(!a.trim()&&!b.trim()){$('deck-status').textContent='Paste at least one decklist first.';return}
  busy=true;$('deck-analyze').disabled=true;$('deck-results').innerHTML='';
  try{
-  const [one,two]=await Promise.all([
-   analyzeDeck($('deck1-name').value||'Deck 1',a),
-   analyzeDeck($('deck2-name').value||'Deck 2',b)
-  ]);
+  const one=await analyzeDeck($('deck1-name').value||'Deck 1',a);
+  const two=await analyzeDeck($('deck2-name').value||'Deck 2',b);
   $('deck-results').innerHTML='<div class="deck-summary">'+deckRender($('deck1-name').value||'Deck 1',one.rows,one.missing)+deckRender($('deck2-name').value||'Deck 2',two.rows,two.missing)+'</div>';
   $('deck-status').textContent='Analysis complete. Prices reflect the currently selected/automatically chosen printing and Near Mint condition.';
  }catch(e){$('deck-status').textContent=e.message||'Could not complete deck analysis.'}
