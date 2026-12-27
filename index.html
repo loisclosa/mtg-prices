@@ -86,7 +86,7 @@ a{color:var(--acc)}
 </div>
 <p class="mute" id="ratenote" style="margin-top:8px"></p>
 <p class="mute" id="midnote" style="margin-top:4px"></p>
-<p class="mute" id="harnote" style="margin-top:4px">Loading daily Hareruya prices…</p>
+<p class="mute" id="harnote" style="margin-top:4px">Loading daily Hareruya prices…</p><p class="mute" id="cknote" style="margin-top:4px">Loading local Card Kingdom prices…</p>
 <details style="margin-top:8px"><summary>Condition percentages</summary><p class="mute" style="margin-top:6px">How much of the Near Mint price each condition is worth. These are starting guesses, so change them to match your group.</p><div class="row" id="conds"></div></details>
 <p id="status" role="status" style="margin-top:8px"></p>
 </section>
@@ -164,7 +164,7 @@ async function prints(name){
     for(const [fin,k] of [['nonfoil','usd'],['foil','usd_foil'],['etched','usd_etched']]){
       if(!(c.finishes||[]).includes(fin))continue;
       const v=parseFloat(c.prices&&c.prices[k]);
-      out.push({key:c.id+fin,set:c.set,setName:c.set_name,num:c.collector_number,pid:(fin==='etched'?c.tcgplayer_etched_id:c.tcgplayer_id)||null,fin,tags,illegal,img,usd:v>0?v:null,url:(c.purchase_uris||{}).tcgplayer||c.scryfall_uri});
+      out.push({key:c.id+fin,set:c.set,setName:c.set_name,num:c.collector_number,pid:(fin==='etched'?c.tcgplayer_etched_id:c.tcgplayer_id)||null,sid:c.id,fin,tags,illegal,img,usd:v>0?v:null,url:(c.purchase_uris||{}).tcgplayer||c.scryfall_uri});
     }
   }
   await addMids(out);
@@ -237,7 +237,7 @@ const label=p=>`${p.setName} #${p.num}${p.fin==='nonfoil'?'':' · '+p.fin}${p.ta
 const NAMES={NM:'Near Mint',LP:'Lightly Played',MP:'Moderately Played',HP:'Heavily Played',DMG:'Damaged'};
 const cut=it=>S.cond[it.cond]/100, num=v=>{const n=parseFloat(v);return n>0?n:null};
 const yr=n=>'x'+String(+n.toFixed(3)).replace(/^0/,'');
-let hareruyaFeed=null;
+let hareruyaFeed=null,cardKingdomFeed=null;
 const cleanCollector=v=>String(v??'').toLowerCase().replace(/(^|-)0+(?=\d)/g,'$1');
 const cleanHarCondition=v=>{const c=String(v??'').toUpperCase().replace(/[+-]/g,'').replace(/\s+/g,'').trim();return c==='EX'?'SP':c};
 function dailyHareruyaPrice(it, version=chosen(it)){
@@ -274,16 +274,25 @@ function manualHareruyaPrice(it,version){
   rows.sort((a,b)=>a.yen-b.yen);
   return {price_jpy:rows[0].yen};
 }
+function cardKingdomPrice(version){
+  if(!cardKingdomFeed?.listings?.length||!version?.sid||version.fin==='etched')return null;
+  const foil=version.fin==='foil';
+  const rows=cardKingdomFeed.listings.filter(row=>row.scryfall_id===version.sid&&row.foil===foil&&Number(row.price_usd)>0&&Number(row.stock)>0);
+  if(!rows.length)return null;
+  rows.sort((a,b)=>Number(a.price_usd)-Number(b.price_usd));
+  return rows[0];
+}
 function versionPrices(it,q){
-  const h=dailyHareruyaPrice(it,q)||manualHareruyaPrice(it,q), conditionCut=cut(it);
+  const h=dailyHareruyaPrice(it,q)||manualHareruyaPrice(it,q), conditionCut=cut(it),ck=cardKingdomPrice(q);
   const tcg=q.usd?peso(q.usd*S.rate*conditionCut):'—';
   const mid=(num(q.mid)||q.mid)?peso((num(q.mid)||q.mid)*S.rate*conditionCut):'—';
   const har=h?peso(Number(h.price_jpy)*S.yrate):'—';
-  return {tcg,mid,har,hasHar:!!h};
+  const kingdom=ck?'$'+Number(ck.price_usd).toFixed(2)+' · '+peso(Number(ck.price_usd)*S.rate):'—';
+  return {tcg,mid,har,kingdom,hasHar:!!h,hasKingdom:!!ck};
 }
-function vals(it){const u=chosen(it).usd,m=num(it.mid)||chosen(it).mid,y=num(it.yen)||Number(dailyHareruyaPrice(it)?.price_jpy)||null;
-  return{tcg:u?u*S.rate*cut(it):null,mid:m?m*S.rate*cut(it):null,yen:y?y*S.yrate:null,ask:num(it.ask)}}
-const LABEL={tcg:'TCG Market',mid:'TCG Listed Median',yen:'Hareruya',ask:'Face to face'};
+function vals(it){const p=chosen(it),u=p.usd,m=num(it.mid)||p.mid,y=num(it.yen)||Number(dailyHareruyaPrice(it)?.price_jpy)||null,ck=cardKingdomPrice(p);
+  return{tcg:u?u*S.rate*cut(it):null,mid:m?m*S.rate*cut(it):null,ck:ck?Number(ck.price_usd)*S.rate:null,yen:y?y*S.yrate:null,ask:num(it.ask)}}
+const LABEL={tcg:'TCG Market',mid:'TCG Listed Median',ck:'Card Kingdom NM',yen:'Hareruya',ask:'Face to face'};
 const cheapest=v=>Object.keys(v).filter(k=>v[k]).sort((a,b)=>v[a]-v[b])[0];
 function outs(it){const v=vals(it),best=cheapest(v),n=Object.values(v).filter(Boolean).length,o={};
   const c=S.cond[it.cond]!==100?` x${S.cond[it.cond]}%`:'';
@@ -298,7 +307,7 @@ function midWarn(it){
 }
 function verdict(it){
   const v=vals(it),a=v.ask;if(!a)return'';
-  const refs=['tcg','mid','yen'].filter(k=>v[k]);if(!refs.length)return'<div class="verdict okay">Add another price to compare with.</div>';
+  const refs=['tcg','mid','ck','yen'].filter(k=>v[k]);if(!refs.length)return'<div class="verdict okay">Add another price to compare with.</div>';
   const low=refs.sort((x,y)=>v[x]-v[y])[0],d=(a/v[low]-1)*100,diff=peso(Math.abs(a-v[low])),pct=Math.abs(d).toFixed(0)+'%';
   const [c,t]=Math.abs(d)<1?['good','Same as the cheapest, '+LABEL[low]]:d<0?['good',`Good price: ${diff} (${pct}) below ${LABEL[low]}`]:d<=S.tol?['okay',`Fair: ${diff} (${pct}) above ${LABEL[low]}`]:['bad',`Overpriced: ${diff} (${pct}) above ${LABEL[low]}`];
   const eff=refs.map(k=>`${LABEL[k]} ${k==='yen'?yr(a/v.yen*S.yrate):'x'+(a/v[k]*S.rate).toFixed(1)}`).join(' · ');
@@ -501,12 +510,12 @@ function draw(){
 <p class="mute"><a href="${esc(p.url)}" target="_blank" rel="noopener">TCGplayer</a> · <a href="https://www.hareruyamtg.com/en/products/search?product=${encodeURIComponent(it.name.split(' // ')[0])}" target="_blank" rel="noopener">Hareruya</a> · checked ${new Date(it.at).toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</p>
 <label style="margin-top:8px">Condition<select data-act="cond">${Object.keys(NAMES).map(k=>`<option value="${k}" ${k===it.cond?'selected':''}>${NAMES[k]}</option>`).join('')}</select></label></div>
 <div class="cmp">${(()=>{const {o,best}=outs(it),inp=(k,u,st)=>`<span class="unit">${u}<input data-act="${k}" type="number" inputmode="decimal" min="0" step="${st}" value="${esc(k==='yen'?(it.yen||dailyHareruyaPrice(it)?.price_jpy||''):(it[k]||(k==='mid'&&p.mid)||''))}" placeholder="${k==='mid'&&p.mid||''}" aria-label="${LABEL[k]} price for ${esc(it.name)}"></span>`;
-return ['tcg','mid','yen','ask'].map(k=>`<div class="line ${k===best?'best':''}" data-k="${k}"><b>${LABEL[k]}</b>${k==='tcg'?`<span>${p.usd?'$'+p.usd.toFixed(2):'–'}</span>`:k==='mid'?inp(k,'$','0.01'):k==='yen'?inp(k,'¥','1'):inp(k,'₱','1')}<span class="out">${o[k]}</span></div>`).join('')})()}
+return ['tcg','mid','ck','yen','ask'].map(k=>`<div class="line ${k===best?'best':''}" data-k="${k}"><b>${LABEL[k]}</b>${k==='tcg'?`<span>${p.usd?'$'+p.usd.toFixed(2):'–'}</span>`:k==='mid'?inp(k,'$','0.01'):k==='ck'?`<span>${cardKingdomPrice(p)?'$'+Number(cardKingdomPrice(p).price_usd).toFixed(2):'–'}</span>`:k==='yen'?inp(k,'¥','1'):inp(k,'₱','1')}<span class="out">${o[k]}</span></div>`).join('')})()}
 <div class="mw">${midWarn(it)}</div>
 <div class="v">${verdict(it)}</div>
 <div class="addrow"><label>Price to use<select class="pay">${payOpts(it)}</select></label><button class="main" data-act="basket">Add to basket</button></div></div>
 <details data-id="${esc(it.id)}-har" ${open.has(it.id+'-har')?'open':''}><summary>Import Hareruya prices</summary><p class="mute" style="margin-top:6px">Open the Hareruya link, select all, copy, then paste here.</p><textarea data-act="har" aria-label="Paste Hareruya results">${esc(it.har?'Pasted. Paste again to replace.':'')}</textarea><div class="ho">${options(it)}</div></details>
-<details data-id="${esc(it.id)}" ${open.has(it.id)||!it.picked?'open':''}><summary>${it.prints.length} versions and finishes</summary>${it.picked?'':'<p class="pickme">Which version is it? Tap the one the seller has. The cheapest is selected for now.</p>'}<div class="prints">${[...it.prints].sort((a,b)=>(a.key===it.requestedPrint?.key?-1:0)-(b.key===it.requestedPrint?.key?-1:0)).map(q=>{const vp=versionPrices(it,q),priority=q.key===it.requestedPrint?.key;return `<button class="${priority?'requested-print':''}" data-act="pick" data-key="${esc(q.key)}" aria-pressed="${q.key===p.key}"><img loading="lazy" src="${esc(q.img)}" alt="">${priority?'<small class="requested-tag">Requested printing</small>':''}<b>${vp.tcg}</b>${esc(label(q))}<div class="version-prices"><span>TCG<b>${vp.tcg}</b></span><span>Listed Median<b>${vp.mid}</b></span><span class="${vp.hasHar?'available':''}">Hareruya<b>${vp.har}</b></span></div></button>`}).join('')}</div></details></article>`}).join('');
+<details data-id="${esc(it.id)}" ${open.has(it.id)||!it.picked?'open':''}><summary>${it.prints.length} versions and finishes</summary>${it.picked?'':'<p class="pickme">Which version is it? Tap the one the seller has. The cheapest is selected for now.</p>'}<div class="prints">${[...it.prints].sort((a,b)=>(a.key===it.requestedPrint?.key?-1:0)-(b.key===it.requestedPrint?.key?-1:0)).map(q=>{const vp=versionPrices(it,q),priority=q.key===it.requestedPrint?.key;return `<button class="${priority?'requested-print':''}" data-act="pick" data-key="${esc(q.key)}" aria-pressed="${q.key===p.key}"><img loading="lazy" src="${esc(q.img)}" alt="">${priority?'<small class="requested-tag">Requested printing</small>':''}<b>${vp.tcg}</b>${esc(label(q))}<div class="version-prices"><span>TCG<b>${vp.tcg}</b></span><span>Listed Median<b>${vp.mid}</b></span><span class="${vp.hasHar?'available':''}">Hareruya<b>${vp.har}</b></span><span class="${vp.hasKingdom?'available':''}">Card Kingdom NM<b>${vp.kingdom}</b></span></div></button>`}).join('')}</div></details></article>`}).join('');
   totals();drawSaved();
 }
 const find=e=>S.items.find(i=>i.id===e.target.closest('.item')?.dataset.id);
@@ -527,6 +536,18 @@ $('tol').oninput=e=>{S.tol=Math.max(0,parseFloat(e.target.value)||0);save();draw
 async function rate(){try{const d=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(d.rates.PHP>0){S.fx=d.rates.PHP;if(d.rates.JPY>0)S.yfx=d.rates.PHP/d.rates.JPY;save()}}catch(e){}note()}
 startCleanWorkspace();$('rate').value=S.rate;$('tol').value=S.tol;draw();drawBasket();note();rate();
 midReady.then(()=>{const d=midMeta&&new Date(midMeta.updated.replace(/([+-]\d\d)(\d\d)$/,'$1:$2'));$('midnote').textContent=midMeta?`Mid prices fill in by themselves${isNaN(d)?'':', last updated '+d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})}. Type over one to change it.`:'TCG Listed Median prices only fill in by themselves on the online version. Here, type them manually.'});
+async function loadCardKingdomFeed(){
+  try{
+    const response=await fetch('cardkingdom/prices.json?ts='+Date.now(),{cache:'no-store'});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    cardKingdomFeed=await response.json();
+    $('cknote').textContent='Local Card Kingdom NM feed: '+Number(cardKingdomFeed.listing_count||cardKingdomFeed.listings?.length||0).toLocaleString('en-PH')+' printings · exact Scryfall printing and foil matching.';
+  }catch(e){
+    cardKingdomFeed=null;
+    $('cknote').textContent='Local Card Kingdom feed unavailable. Run npm run scrape:cardkingdom and validate:cardkingdom.';
+  }
+  draw();
+}
 async function loadHareruyaFeed(){
   try{
     const response=await fetch('hareruya/prices.json?ts='+Date.now(),{cache:'no-store'});
@@ -540,4 +561,5 @@ async function loadHareruyaFeed(){
   draw();
 }
 loadHareruyaFeed();
+loadCardKingdomFeed();
 </script></body></html>
