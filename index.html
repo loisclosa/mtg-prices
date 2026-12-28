@@ -49,6 +49,10 @@ details{grid-column:1/-1}summary{cursor:pointer;color:var(--acc)}
 .version-prices small{display:block;font-size:.65rem;line-height:1.2;color:var(--mute);white-space:nowrap}
 .version-prices b{display:block;max-width:100%;color:var(--ink);font-size:.76rem;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .version-prices .available b{color:var(--good)}
+.version-prices .ck-price{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;overflow-wrap:anywhere}
+.version-prices .ck-price .ck-usd,.version-prices .ck-price .ck-peso{display:block}
+#deck-view[hidden]{display:none!important}
+#deck-view:not([hidden]){display:block!important}
 @media(max-width:760px){.prints{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.prints{grid-template-columns:minmax(0,1fr)}.prints img{max-width:170px}.version-prices{gap:7px}.version-prices b{font-size:.76rem}}
 a{color:var(--acc)}
 #total{font-weight:600}
@@ -414,7 +418,7 @@ function versionPrices(it,q){
   const tcg=q.usd?peso(q.usd*S.rate*conditionCut):'—';
   const mid=(num(q.mid)||q.mid)?peso((num(q.mid)||q.mid)*S.rate*conditionCut):'—';
   const har=h?peso(Number(h.price_jpy)*S.yrate):'—';
-  const kingdom=ck?'$'+Number(ck.price_usd).toFixed(2)+' · '+peso(Number(ck.price_usd)*S.rate):'—';
+  const kingdom=ck?'<span class="ck-usd">
   return {tcg,mid,har,kingdom,hasHar:!!h,hasKingdom:!!ck};
 }
 function vals(it){const p=chosen(it),u=p.usd,m=num(it.mid)||p.mid,y=num(it.yen)||Number(dailyHareruyaPrice(it)?.price_jpy)||null,ck=cardKingdomPrice(p);
@@ -642,7 +646,339 @@ return ['tcg','mid','ck','yen','ask'].map(k=>`<div class="line ${k===best?'best'
 <div class="v">${verdict(it)}</div>
 <div class="addrow"><label>Price to use<select class="pay">${payOpts(it)}</select></label><button class="main" data-act="basket">Add to basket</button></div></div>
 <details data-id="${esc(it.id)}-har" ${open.has(it.id+'-har')?'open':''}><summary>Import Hareruya prices</summary><p class="mute" style="margin-top:6px">Open the Hareruya link, select all, copy, then paste here.</p><textarea data-act="har" aria-label="Paste Hareruya results">${esc(it.har?'Pasted. Paste again to replace.':'')}</textarea><div class="ho">${options(it)}</div></details>
-<details data-id="${esc(it.id)}" ${open.has(it.id)||!it.picked?'open':''}><summary>${it.prints.length} versions and finishes</summary>${it.picked?'':'<p class="pickme">Which version is it? Tap the one the seller has. The cheapest is selected for now.</p>'}<div class="prints">${[...it.prints].sort((a,b)=>(a.key===it.requestedPrint?.key?-1:0)-(b.key===it.requestedPrint?.key?-1:0)).map(q=>{const vp=versionPrices(it,q),priority=q.key===it.requestedPrint?.key;return `<button class="${priority?'requested-print':''}" data-act="pick" data-key="${esc(q.key)}" aria-pressed="${q.key===p.key}"><img loading="lazy" src="${esc(q.img)}" alt="">${priority?'<small class="requested-tag">Requested printing</small>':''}<b>${vp.tcg}</b>${esc(label(q))}<div class="version-prices"><span><small>TCG Market</small><b>${vp.tcg}</b></span><span><small>Listed median</small><b>${vp.mid}</b></span><span class="${vp.hasKingdom?'available':''}"><small>Card Kingdom NM</small><b>${vp.kingdom}</b></span><span class="${vp.hasHar?'available':''}"><small>Hareruya</small><b>${vp.har}</b></span></div></button>`}).join('')}</div></details></article>`}).join('');
+<details data-id="${esc(it.id)}" ${open.has(it.id)||!it.picked?'open':''}><summary>${it.prints.length} versions and finishes</summary>${it.picked?'':'<p class="pickme">Which version is it? Tap the one the seller has. The cheapest is selected for now.</p>'}<div class="prints">${[...it.prints].sort((a,b)=>(a.key===it.requestedPrint?.key?-1:0)-(b.key===it.requestedPrint?.key?-1:0)).map(q=>{const vp=versionPrices(it,q),priority=q.key===it.requestedPrint?.key;return `<button class="${priority?'requested-print':''}" data-act="pick" data-key="${esc(q.key)}" aria-pressed="${q.key===p.key}"><img loading="lazy" src="${esc(q.img)}" alt="">${priority?'<small class="requested-tag">Requested printing</small>':''}<b>${vp.tcg}</b>${esc(label(q))}<div class="version-prices"><span><small>TCG Market</small><b>${vp.tcg}</b></span><span><small>Listed median</small><b>${vp.mid}</b></span><span class="ck-source ${vp.hasKingdom?'available':''}"><small>Card Kingdom NM</small><b class="ck-price">${vp.kingdom}</b></span><span class="${vp.hasHar?'available':''}"><small>Hareruya</small><b>${vp.har}</b></span></div></button>`}).join('')}</div></details></article>`}).join('');
+  totals();drawSaved();
+}
+const find=e=>S.items.find(i=>i.id===e.target.closest('.item')?.dataset.id);
+$('items').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const it=find(e);
+  if(b.dataset.act==='basket'){if(addBasket(it,b.closest('.item').querySelector('.pay').value)){b.textContent='Added';setTimeout(()=>b.textContent='Add to basket',1200)}return}
+  if(b.dataset.act==='har'&&b.dataset.yen){it.yen=b.dataset.yen;b.closest('details').open=false}else if(b.dataset.act==='del'){S.items=S.items.filter(i=>i!==it)}else if(b.dataset.act==='pick'){it.key=b.dataset.key;it.mid='';const a=it.har&&autoYen(it);it.yen=a?String(a.yen):'';it.picked=true}else return;save();draw()});
+$('items').addEventListener('input',e=>{const k=e.target.dataset.act;if(!['ask','mid','yen','cond','har'].includes(k))return;const it=find(e),el=e.target.closest('.item');
+  if(k==='har'){it.har=e.target.value.slice(0,60000);el.querySelector('.ho').innerHTML=options(it);save();return}
+  it[k]=e.target.value;const {o,best}=outs(it);el.querySelectorAll('.line').forEach(l=>{l.classList.toggle('best',l.dataset.k===best);l.querySelector('.out').innerHTML=o[l.dataset.k]});
+  el.querySelector('.mw').innerHTML=midWarn(it);el.querySelector('.v').innerHTML=verdict(it);el.querySelector('.pay').innerHTML=payOpts(it);totals();save()});
+const vs=(a,b)=>{const d=(a/b-1)*100;return Math.abs(d)<1?'about the same':Math.abs(d).toFixed(0)+'% '+(d<0?'below':'above')};
+const note=()=>{$('ratenote').textContent=`Bank exchange: $1 is about ₱${S.fx.toFixed(2)} (x${S.rate} is ${vs(S.rate,S.fx)}). ¥1 is about ₱${S.yfx.toFixed(3)} (${yr(S.yrate)} is ${vs(S.yrate,S.yfx)}).`};
+$('yrate').value=S.yrate;$('yrate').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){S.yrate=v;note();save();draw()}};
+$('rate').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){S.rate=v;note();save();draw()}};
+$('conds').innerHTML=Object.keys(NAMES).map(k=>`<div style="flex:1 1 60px"><label>${k} %<input data-c="${k}" type="number" inputmode="decimal" min="1" max="100" value="${S.cond[k]}"></label></div>`).join('');
+$('conds').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){S.cond[e.target.dataset.c]=v;save();draw()}};
+$('tol').oninput=e=>{S.tol=Math.max(0,parseFloat(e.target.value)||0);save();draw()};
+async function rate(){try{const d=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();if(d.rates.PHP>0){S.fx=d.rates.PHP;if(d.rates.JPY>0)S.yfx=d.rates.PHP/d.rates.JPY;save()}}catch(e){}note()}
+startCleanWorkspace();$('rate').value=S.rate;$('tol').value=S.tol;draw();drawBasket();note();rate();
+midReady.then(()=>{const d=midMeta&&new Date(midMeta.updated.replace(/([+-]\d\d)(\d\d)$/,'$1:$2'));$('midnote').textContent=midMeta?`Mid prices fill in by themselves${isNaN(d)?'':', last updated '+d.toLocaleDateString('en-PH',{month:'short',day:'numeric'})}. Type over one to change it.`:'TCG Listed Median prices only fill in by themselves on the online version. Here, type them manually.'});
+async function loadCardKingdomFeed(){
+  try{
+    const response=await fetch('cardkingdom/prices.json?ts='+Date.now(),{cache:'no-store'});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    cardKingdomFeed=await response.json();
+    $('cknote').textContent='Local Card Kingdom NM feed: '+Number(cardKingdomFeed.listing_count||cardKingdomFeed.listings?.length||0).toLocaleString('en-PH')+' printings · exact Scryfall printing and foil matching.';
+  }catch(e){
+    cardKingdomFeed=null;
+    $('cknote').textContent='Local Card Kingdom feed unavailable. Run npm run scrape:cardkingdom and validate:cardkingdom.';
+  }
+  draw();
+}
+async function loadHareruyaFeed(){
+  try{
+    const response=await fetch('hareruya/prices.json?ts='+Date.now(),{cache:'no-store'});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    hareruyaFeed=await response.json();
+    const d=new Date(hareruyaFeed.updated_at);
+    $('harnote').textContent='Daily Hareruya feed: '+Number(hareruyaFeed.listing_count||0).toLocaleString('en-PH')+' listings · updated '+(isNaN(d)?'recently':d.toLocaleString('en-PH',{dateStyle:'medium',timeStyle:'short'}))+'. Exact printing, foil and condition matches fill automatically; manual import remains available.';
+  }catch(e){
+    $('harnote').textContent='Daily Hareruya feed is not available yet. Use “Fill Hareruya prices” or the manual importer on each card.';
+  }
+  draw();
+}
+loadHareruyaFeed();
+loadCardKingdomFeed();
+
+const deckSources=[['tcg','TCG Market'],['mid','TCG Listed Median'],['ck','Card Kingdom NM'],['yen','Hareruya']];
+function deckPriceMap(item,version){
+  const condition={...item,cond:'NM'}, h=dailyHareruyaPrice(condition,version);
+  const ck=cardKingdomPrice(version);
+  return {
+    tcg:version.usd?version.usd*S.rate:null,
+    mid:num(version.mid)?Number(version.mid)*S.rate:null,
+    ck:ck?Number(ck.price_usd)*S.rate:null,
+    yen:h?Number(h.price_jpy)*S.yrate:null
+  };
+}
+function deckMoney(n){return n==null?'—':peso(n)}
+function deckRender(name,rows,missing){
+  const sums={};for(const [key] of deckSources)sums[key]=rows.reduce((t,r)=>t+(r.prices[key]||0)*r.qty,0);
+  const available=deckSources.filter(([k])=>rows.some(r=>r.prices[k]));
+  const mixed=rows.reduce((t,r)=>{const options=Object.values(r.prices).filter(v=>v>0);return t+(options.length?Math.min(...options)*r.qty:0)},0);
+  const counts=Object.fromEntries(deckSources.map(([k])=>[k,rows.filter(r=>r.prices[k]).length]));
+  return `<div class="deck-card"><h3>${esc(name)}</h3><p class="mute">${rows.reduce((n,r)=>n+r.qty,0)} cards · ${rows.length} unique names · ${missing.length} not found</p>
+  ${deckSources.map(([k,label])=>`<div class="deck-total"><span>${label} <small class="mute">(${counts[k]}/${rows.length} priced)</small></span><b>${deckMoney(counts[k]?sums[k]:null)}</b></div>`).join('')}
+  <div class="deck-total"><strong>Cheapest mixed-source estimate</strong><strong>${deckMoney(mixed)}</strong></div>
+  <p class="deck-missing">Mixed estimate chooses the lowest available source per card. Shipping, fees, seller minimums and stock grouping are not included yet.</p>
+  ${missing.length?`<p class="deck-missing">Not found: ${missing.map(esc).join(', ')}</p>`:''}
+  <table class="deck-items"><thead><tr><th>Card / selected printing</th><th>Best source</th><th>Unit</th></tr></thead><tbody>${rows.map(r=>{const options=Object.entries(r.prices).filter(([,v])=>v>0).sort((a,b)=>a[1]-b[1]),best=options[0];return `<tr><td>${r.qty} × ${esc(r.name)}<br><small class="mute">${esc(label(r.version))}</small></td><td>${best?esc(LABEL[best[0]]):'No price'}</td><td>${best?peso(best[1]):'—'}</td></tr>`}).join('')}</tbody></table></div>`;
+}
+async function analyzeDeck(name,list){
+  const lines=list.split('\n').filter(line=>parse(line)),rows=[],missing=[];
+  for(let i=0;i<lines.length;i++){
+    const w=parse(lines[i]);if(!w)continue;
+    $('deck-status').textContent=`${name}: looking up ${i+1} of ${lines.length} — ${w.name}`;
+    const result=await prints(w.name);
+    if(!result?.prints?.length){missing.push(w.name);continue}
+    const key=pick(result,w),version=result.prints.find(p=>p.key===key)||result.prints[0];
+    const item={name:result.name,qty:w.qty,cond:'NM',prints:result.prints,key:version.key};
+    rows.push({name:result.name,qty:w.qty,version,prices:deckPriceMap(item,version)});
+  }
+  return {rows,missing};
+}
+$('tab-checker').onclick=()=>{ $('checker-view').hidden=false;$('deck-view').hidden=true;$('tab-checker').classList.add('main');$('tab-decks').classList.remove('main')};
+$('tab-decks').onclick=()=>{ $('checker-view').hidden=true;$('deck-view').hidden=false;$('tab-decks').classList.add('main');$('tab-checker').classList.remove('main')};
+$('deck-back').onclick=()=>$('tab-checker').click();
+$('deck-clear').onclick=()=>{$('deck1-list').value='';$('deck2-list').value='';$('deck-results').innerHTML='';$('deck-status').textContent='Decklists cleared.'};
+$('deck-analyze').onclick=async()=>{
+ if(busy)return;
+ const a=$('deck1-list').value,b=$('deck2-list').value;
+ if(!a.trim()&&!b.trim()){$('deck-status').textContent='Paste at least one decklist first.';return}
+ busy=true;$('deck-analyze').disabled=true;$('deck-results').innerHTML='';
+ try{
+  const one=await analyzeDeck($('deck1-name').value||'Deck 1',a);
+  const two=await analyzeDeck($('deck2-name').value||'Deck 2',b);
+  $('deck-results').innerHTML='<div class="deck-summary">'+deckRender($('deck1-name').value||'Deck 1',one.rows,one.missing)+deckRender($('deck2-name').value||'Deck 2',two.rows,two.missing)+'</div>';
+  $('deck-status').textContent='Analysis complete. Prices reflect the currently selected/automatically chosen printing and Near Mint condition.';
+ }catch(e){$('deck-status').textContent=e.message||'Could not complete deck analysis.'}
+ finally{busy=false;$('deck-analyze').disabled=false}
+};
+
+</script></body></html>
++Number(ck.price_usd).toFixed(2)+'</span><span class="ck-peso">'+peso(Number(ck.price_usd)*S.rate)+'</span>':'—';
+  return {tcg,mid,har,kingdom,hasHar:!!h,hasKingdom:!!ck};
+}
+function vals(it){const p=chosen(it),u=p.usd,m=num(it.mid)||p.mid,y=num(it.yen)||Number(dailyHareruyaPrice(it)?.price_jpy)||null,ck=cardKingdomPrice(p);
+  return{tcg:u?u*S.rate*cut(it):null,mid:m?m*S.rate*cut(it):null,ck:ck?Number(ck.price_usd)*S.rate:null,yen:y?y*S.yrate:null,ask:num(it.ask)}}
+const LABEL={tcg:'TCG Market',mid:'TCG Listed Median',ck:'Card Kingdom NM',yen:'Hareruya',ask:'Face to face'};
+const cheapest=v=>Object.keys(v).filter(k=>v[k]).sort((a,b)=>v[a]-v[b])[0];
+function outs(it){const v=vals(it),best=cheapest(v),n=Object.values(v).filter(Boolean).length,o={};
+  const c=S.cond[it.cond]!==100?` x${S.cond[it.cond]}%`:'';
+  for(const k in v){const how=k==='yen'?yr(S.yrate):k==='ask'?'':'x'+S.rate+c;
+    o[k]=v[k]?peso(v[k])+`<small>${k===best&&n>1?'Cheapest'+(how?' · '+how:''):how}</small>`:'<small>'+(k==='tcg'?'No price':'Not added')+'</small>'}
+  return{o,best:n>1?best:null}}
+// Mid follows asking prices, so flag it when it sits well above what the card sells for.
+function midWarn(it){
+  const v=vals(it);if(!v.mid||!v.tcg)return'';
+  const gap=v.mid-v.tcg,pct=(v.mid/v.tcg-1)*100;if(pct<20||gap<50)return'';
+  return`<div class="verdict okay">Listed Median is ${pct.toFixed(0)}% above TCG Market Price<br><span style="font-weight:400">Active listing prices may be higher than recent sales. TCG Market Price is ${peso(v.tcg)}, or ${peso(gap)} less.</span></div>`;
+}
+function verdict(it){
+  const v=vals(it),a=v.ask;if(!a)return'';
+  const refs=['tcg','mid','ck','yen'].filter(k=>v[k]);if(!refs.length)return'<div class="verdict okay">Add another price to compare with.</div>';
+  const low=refs.sort((x,y)=>v[x]-v[y])[0],d=(a/v[low]-1)*100,diff=peso(Math.abs(a-v[low])),pct=Math.abs(d).toFixed(0)+'%';
+  const [c,t]=Math.abs(d)<1?['good','Same as the cheapest, '+LABEL[low]]:d<0?['good',`Good price: ${diff} (${pct}) below ${LABEL[low]}`]:d<=S.tol?['okay',`Fair: ${diff} (${pct}) above ${LABEL[low]}`]:['bad',`Overpriced: ${diff} (${pct}) above ${LABEL[low]}`];
+  const eff=refs.map(k=>`${LABEL[k]} ${k==='yen'?yr(a/v.yen*S.yrate):'x'+(a/v[k]*S.rate).toFixed(1)}`).join(' · ');
+  return`<div class="verdict ${c}">${t}<br><span style="font-weight:400">Seller’s price works out to: ${eff}</span></div>`;
+}
+const parseHar=(text,it,version=chosen(it))=>parseAll(text,it,version).filter(x=>x.lang==='EN');
+function parseAll(text,it,version=chosen(it)){
+  const out=[],want=wanted(it),lines=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  // Hareruya search results place the EN title on its own line. The preceding
+  // product-title line can carry the collector number and foil marker.
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    const langMatch=line.match(/【(JP|EN|[A-Z]{2,3})】/);
+    if(!langMatch)continue;
+    const lang=langMatch[1];
+    const names=harNames(line);
+    if(!names.includes(want))continue;
+    const previous=lines[i-1]||'';
+    const productHeader=previous+' '+line;
+    const titleMatch=line.match(/》\s*(?:【[^】]*】)?\s*[\[［]([^\]］]+)[\]］]/);
+    const rawSet=(titleMatch?.[1]||'').trim();
+    const setKey=rawSet.toLowerCase();
+    const set=/^(the list|plst|pwシンボル付き再版)$/i.test(rawSet)?'plst':
+      (setKey==='clb-bf'||setKey==='clb-pre'?'clb':setKey);
+    const idMatch=productHeader.match(/[（(]([A-Za-z0-9-]+)[）)]/);
+    const rawId=idMatch?.[1]||'';
+    const numeric=rawId.match(/(?:^|-)(\d+)$/);
+    const no=set==='plst'&&/^[A-Za-z]+-\d+$/.test(rawId)?rawId:(numeric?numeric[1].replace(/^0+/,''):(/^\d+$/.test(rawId)?rawId.replace(/^0+/,''):''));
+    const foil=/foil|フォイル/i.test(productHeader);
+    let yen=0,cond='',stock='';
+    for(let j=i+1;j<Math.min(lines.length,i+6);j++){
+      if(/【(?:JP|EN|[A-Z]{2,3})】/.test(lines[j]))break;
+      const price=lines[j].match(/[¥￥]\s*([\d,]+)/);
+      if(price&&!yen)yen=Number(price[1].replace(/,/g,''));
+      const stockMatch=lines[j].match(/【\s*([A-Z]{1,4})\s+Stock\s*:\s*(\d+)\s*】/i);
+      if(stockMatch){cond=stockMatch[1].toUpperCase();stock=stockMatch[2];}
+    }
+    const normalizedNo=cleanCollector(no);
+    const hit=!!set&&!!no&&set===String(version.set||'').toLowerCase()&&
+      normalizedNo===cleanCollector(version.num)&&foil===(version.fin==='foil');
+    out.push({lang,set,no,foil,yen,cond,stock,hit,rawSet,rawId});
+  }
+  return out.sort((a,b)=>Number(b.hit)-Number(a.hit)||a.yen-b.yen);
+}
+// Picks a price only when it is clearly the same version and condition.
+function autoYen(it){
+  const want={NM:'NM',LP:'SP',MP:'MP',HP:'HP'}[it.cond];
+  const L=parseHar(it.har,it).filter(x=>x.hit&&(x.cond?x.cond.replace(/[+-]/g,'')===want:it.cond==='NM'));
+  return L.length&&new Set(L.map(x=>x.yen)).size===1?L[0]:null;
+}
+// Reads a Hareruya cart page: 【EN/NM】(CLB-004)《Card》[SET] ... ¥1,500
+const plain=n=>n.toLowerCase().replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').trim();
+// Card names inside 《...》, including double names such as 《A》//《B》
+const harNames=t=>[...t.matchAll(/《([^》]+)》/g)].flatMap(m=>m[1].split('/').flatMap(x=>[x,...x.split('+')])).map(plain).filter(Boolean);
+const wanted=it=>plain(it.name.split(' // ')[0]);
+function parseCart(text){
+  const out=[],re=/【\s*([A-Z]{2,3})\s*[\/／]\s*([A-Z]{1,4})\s*[+-]?\s*】([^《]{0,80})((?:《[^》]+》[\s\/／]*)+)(?:[\[［]([^\]］]*)[\]］])?([^《【]{0,200}?)(?:[¥￥]\s*([\d,]+)|([\d,]+)\s*(?:円|JPY))/gi;let m;
+  while(m=re.exec(text)){
+    const raw=(m[5]||'').trim(),list=/PW\s*symbol|PW\s*シンボル|プレインズウォーカー|^the list$|^plst$/i.test(raw);
+    out.push({lang:m[1],cond:m[2],foil:/foil/i.test(m[3]),etched:/etched|エッチ/i.test(m[3]),names:harNames(m[4]),
+      no:clean((m[3].match(/[(（]([^)）]+)[)）]/)||[])[1]),set:list?'plst':raw.toLowerCase(),setText:list?'The List':raw,yen:+(m[7]||m[8]).replace(/,/g,'')});
+  }
+  return out;
+}
+const clean=n=>String(n||'').toLowerCase().replace(/(^|-)0+(?=\d)/g,'$1');
+function cartVersions(it,x){
+  return it.prints.filter(p=>p.set===x.set&&(x.etched?p.fin==='etched':x.foil?p.fin==='foil':p.fin==='nonfoil')&&(!x.no||clean(p.num)===x.no));
+}
+$('hnames').onclick=async()=>{
+  const t=[...new Set(S.items.map(i=>i.name.split(' // ')[0]))].map(n=>'1 '+n).join('\n');
+  try{await navigator.clipboard.writeText(t)}catch(e){$('hmsg').textContent='Could not copy on this browser. Type the names in by hand.';return}
+  $('hmsg').textContent='Card names copied. Paste them into the big box on Hareruya, then change Language to English.';window.open('https://www.hareruyamtg.com/en/deck/bulk','hareruya')
+};
+$('cbox').oninput=e=>{
+  const t=e.target.value;if(!t.trim())return;e.target.value='';
+  const all=parseCart(t);
+  if(!all.length){$('hmsg').textContent='No cart prices found in that. On the Hareruya cart page, press Ctrl+A then Ctrl+C, and turn off page translation first.';return}
+  const want={NM:'NM',LP:'SP',MP:'MP',HP:'HP'},done=[],other=[],missing=[],foreign=[];
+  for(const it of S.items){
+    const n=wanted(it),any=all.filter(x=>x.names.includes(n)),found=any.filter(x=>x.lang==='EN');
+    if(!found.length){(any.length?foreign:missing).push(it.name);continue}
+    let hit=null;
+    for(const x of found){
+      if(want[it.cond]!==x.cond)continue;
+      const v=cartVersions(it,x),same=v.find(p=>p.key===it.key);
+      if(same){hit={x,p:same};break}
+      if(!it.picked&&v.length===1&&!hit)hit={x,p:v[0]};
+    }
+    if(hit){it.key!==hit.p.key&&(it.mid='');it.key=hit.p.key;it.picked=true;it.yen=String(hit.x.yen);done.push(it.name)}
+    else{const x=found[0];other.push(`${it.name}: Hareruya has ${x.setText||'another version'}${x.no?' #'+x.no.toUpperCase():''}${x.foil?' foil':''} ${x.cond} at ¥${x.yen.toLocaleString('en-PH')}`)}
+  }
+  $('hmsg').innerHTML=[`Filled ${done.length} of ${S.items.length} cards.`,other.length?'<br><strong>Not filled, version or condition is different:</strong><br>'+other.map(esc).join('<br>'):'',foreign.length?'<br><strong>Not English in your cart:</strong> '+esc(foreign.join(', '))+'.<br>Clear the Hareruya cart, go back to the card list page, change Language to English, and add them again.':'',missing.length?'<br><strong>Not found in the cart:</strong> '+esc(missing.join(', '))+'. There may be no English copy in stock.':''].join('');
+  save();draw();
+};
+const harUrl=it=>'https://www.hareruyamtg.com/en/products/search?product='+encodeURIComponent(it.name.split(' // ')[0]);
+let hq=[],hn=0;
+const hcur=()=>S.items.find(i=>i.id===hq[0]);
+function hshow(){
+  while(hq.length&&!hcur())hq.shift();
+  const it=hcur();$('hset').hidden=$('hall').hidden=!!it;$('hgo').hidden=!it;$('hbox').value='';if(!it)return;
+  const p=chosen(it);$('hname').textContent=`${hn-hq.length+1} of ${hn}: ${it.name}`;
+  $('hver').textContent=label(p)+(it.picked?'':' (cheapest version, not picked by you yet)');
+}
+const hopen=()=>{const it=hcur();if(it)window.open(harUrl(it),'hareruya')};
+$('hbtn').onclick=()=>{$('hrun').hidden=false;$('hmin').value=S.hmin;$('hrun').scrollIntoView({block:'nearest'})};
+$('hx').onclick=()=>{hq=[];hshow();$('hmsg').textContent='';$('hrun').hidden=true};
+$('hstart').onclick=()=>{
+  S.hmin=Math.max(0,parseFloat($('hmin').value)||0);save();
+  hq=S.items.filter(i=>{const v=vals(i).tcg;return!num(i.yen)&&(!v||v>=S.hmin)}).map(i=>i.id);hn=hq.length;
+  $('hmsg').textContent=hn?'':'No cards left to fill. Lower the skip amount to include cheaper ones.';hshow();if(hn){hopen();$('hbox').focus()}
+};
+$('hopen').onclick=()=>{hopen();$('hbox').focus()};
+$('hskip').onclick=()=>{hq.shift();$('hmsg').textContent=hq.length?'':'Finished.';hshow();if(hq.length){hopen();$('hbox').focus()}};
+$('hbox').oninput=e=>{
+  const t=e.target.value.slice(0,400000),it=hcur();if(!t.trim()||!it)return;
+  if(/^\s*https?:\/\/\S+\s*$/.test(t)){$('hmsg').textContent='That is the page address. On the Hareruya page, press Ctrl+A then Ctrl+C to copy the page itself.';e.target.value='';return}
+  if(!parseAll(t,it).length){$('hmsg').textContent=`No prices for ${it.name} in that. Copy the whole results page, or press Skip.`;e.target.value='';return}
+  const done=[],check=[],none=[],seen=new Set([it.id]);
+  for(const i of S.items){if(num(i.yen)||!parseAll(t,i).length)continue;
+    seen.add(i.id);i.har=t.slice(0,60000);const a=autoYen(i);
+    if(!parseHar(t,i).length)none.push(i.name);else if(a){i.yen=String(a.yen);done.push(`${i.name}: ¥${a.yen.toLocaleString('en-PH')}${a.stock==='0'?' (sold out)':''}`)}else check.push(`${i.name} (${chosen(i).setName})`)}
+  hq=hq.filter(id=>!seen.has(id));
+  $('hmsg').textContent=(done.length?'Added '+done.join(', ')+'. ':'')+(check.length?`No sure match for ${check.join(', ')}. Open “Import Hareruya prices” on that card to choose. `:'')+(none.length?`No English copy listed for ${[...new Set(none)].join(', ')}. `:'')+(hq.length?'':'Finished.');
+  save();draw();hshow();if(hq.length){hopen();$('hbox').focus()}
+};
+function options(it){
+  if(!it.har)return'';const L=parseHar(it.har,it);
+  if(!L.length&&parseAll(it.har,it).length)return'<p class="mute" style="margin-top:8px">Hareruya has no English copy listed on that page.</p>';
+  if(!L.length)return'<p class="mute" style="margin-top:8px">No prices found for this card. Copy the whole Hareruya results page, then paste again.</p>';
+  const h=L.filter(x=>x.hit).length;
+  return`<p class="mute" style="margin-top:8px">${h?'Outlined ones match the version you picked. Tap the right one.':'None match the version you picked, so check the set before you tap.'}</p><div class="opts">${L.map(x=>`<button data-act="har" data-yen="${x.yen}" class="${x.hit?'hit':''}"><span>${esc(x.set)}${x.no?' #'+esc(x.no):''}${x.foil?' · foil':''}${x.cond?' · '+esc(x.cond):''}${x.stock!==''?` · ${+x.stock?x.stock+' in stock':'sold out'}`:''}</span><b>¥${x.yen.toLocaleString('en-PH')} = ${peso(x.yen*S.yrate)}</b></button>`).join('')}</div>`;
+}
+const payOpts=it=>{const v=vals(it),d=v.ask?'ask':cheapest(v);return Object.keys(LABEL).filter(k=>v[k]).map(k=>`<option value="${k}" ${k===d?'selected':''}>${LABEL[k]} · ${peso(v[k])}</option>`).join('')||'<option value="">Add a price first</option>'};
+const COND=l=>NAMES[l.cond]||l.cond;
+function basketBreakdown(){
+  const B=S.basket,subtotal=B.reduce((t,l)=>t+l.unit*l.qty,0),extra=Math.max(0,num(S.ship)||0)+Math.max(0,num(S.fees)||0);
+  return B.map(l=>{const base=l.unit*l.qty,share=subtotal?extra*base/subtotal:0;return{base,share,total:base+share,unit:l.qty?(base+share)/l.qty:0}});
+}
+function updateBasketTotals(){
+  const parts=basketBreakdown(),landed=parts.reduce((t,p)=>t+p.total,0);$('blanded').textContent=peso(landed);
+  document.querySelectorAll('[data-landed]').forEach(el=>{const p=parts[+el.dataset.landed];if(p)el.textContent='Landed: '+peso(p.unit)+' each'});
+}
+function drawBasket(){
+  const B=S.basket,n=B.reduce((t,l)=>t+l.qty,0),sum=B.reduce((t,l)=>t+l.unit*l.qty,0),parts=basketBreakdown();
+  $('bship').value=S.ship||0;$('bfees').value=S.fees||0;
+  $('blist').innerHTML=B.length?B.map((l,i)=>`<div class="bl"><div class="r"><strong>${esc(l.name)}</strong><b>${peso(l.unit*l.qty)}</b></div><p class="mute">${esc(l.set)}<br>${esc(COND(l))}${l.fin==='nonfoil'?'':' · '+esc(l.fin)} · ${LABEL[l.src]} ${peso(l.unit)}${l.qty>1?' each':''}</p><small class="mute bl-landed" data-landed="${i}">Landed: ${peso(parts[i].unit)} each</small><div class="r"><span class="qty"><button data-b="-" data-i="${i}" aria-label="One less ${esc(l.name)}" ${l.qty<2?'disabled':''}>−</button>${l.qty}<button data-b="+" data-i="${i}" aria-label="One more ${esc(l.name)}">+</button></span><button class="x" data-b="x" data-i="${i}" aria-label="Remove ${esc(l.name)} from basket">Remove</button></div></div>`).join(''):'<p class="mute" style="padding:16px 0">Nothing here yet. Tap “Add to basket” on a card.</p>';
+  $('btotal').textContent=peso(sum);
+  const ref=B.length&&B.every(l=>l.tcg)?B.reduce((t,l)=>t+l.tcg*l.qty,0):0,d=sum-ref;
+  $('bnote').textContent=n?`${n} card${n>1?'s':''}`+(ref&&B.some(l=>l.src!=='tcg')?` · TCG market total ${peso(ref)}${Math.abs(d)<1?'':`, so this is ${peso(Math.abs(d))} ${d<0?'less':'more'}`}`:''):'';
+  $('bbarn').textContent=`Basket · ${n} card${n===1?'':'s'}`;$('bbart').textContent=peso(sum);
+  $('bcopy').disabled=$('bclear').disabled=!B.length;$('bclear').textContent='Clear';updateBasketTotals();
+}
+function addBasket(it,src){
+  const p=chosen(it),v=vals(it);if(!v[src])return false;
+  const l={key:p.key,name:it.name,set:`${p.setName} #${p.num}`,fin:p.fin,cond:it.cond,src,unit:Math.round(v[src]*100)/100,tcg:v.tcg,qty:it.qty};
+  const old=S.basket.find(x=>x.key===l.key&&x.cond===l.cond&&x.src===l.src&&x.unit===l.unit);
+  old?old.qty+=l.qty:S.basket.push(l);save();drawBasket();return true;
+}
+$('bship').oninput=e=>{S.ship=Math.max(0,parseFloat(e.target.value)||0);save();updateBasketTotals()};
+$('bfees').oninput=e=>{S.fees=Math.max(0,parseFloat(e.target.value)||0);save();updateBasketTotals()};
+$('blist').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;const i=+b.dataset.i,l=S.basket[i];
+  if(b.dataset.b==='x')S.basket.splice(i,1);else l.qty=Math.max(1,l.qty+(b.dataset.b==='+'?1:-1));save();drawBasket()};
+$('bclear').onclick=()=>{if($('bclear').textContent==='Clear'){$('bclear').textContent='Tap again to clear';return}S.basket=[];save();drawBasket()};
+$('bcopy').onclick=async()=>{const parts=basketBreakdown(),t=S.basket.map((l,i)=>`${l.qty}x ${l.name} - ${l.set}${l.fin==='nonfoil'?'':' ('+l.fin+')'} - ${l.cond} - ${peso(l.unit*l.qty)} cards + ${peso(parts[i].share)} allocated costs`).join('\n')+`\nCard subtotal: ${$('btotal').textContent}\nShipping: ${peso(+S.ship||0)}\nOther fees: ${peso(+S.fees||0)}\nEstimated landed total: ${$('blanded').textContent}`;
+  try{await navigator.clipboard.writeText(t);$('bmsg').textContent='Copied.'}catch(e){const a=document.createElement('textarea');a.value=t;$('basket').append(a);a.select();const ok=document.execCommand('copy');a.remove();$('bmsg').textContent=ok?'Copied.':'Could not copy on this browser.'}
+  setTimeout(()=>$('bmsg').textContent='',2500)};
+const sheet=(id,btn,x,o)=>{$(id).classList.toggle('open',o);$(btn).setAttribute('aria-expanded',o);(o?$(x):$(btn)).focus()};
+const bs=o=>sheet('basket','bbar','bclose',o),ss=o=>sheet('saved','sbtn','sclose',o);
+$('bbar').onclick=()=>bs(true);$('bclose').onclick=()=>bs(false);$('sbtn').onclick=()=>ss(true);$('sclose').onclick=()=>ss(false);
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('basket').classList.contains('open'))bs(false);if($('saved').classList.contains('open'))ss(false)});
+function drawSaved(){
+  const c=curList(),n=S.items.length,f=document.activeElement&&document.activeElement.id==='sname';
+  $('more').hidden=$('hbtn').hidden=$('clr').hidden=!n;$('clr').disabled=busy;
+  if(!f)$('sform').innerHTML=!n?'<p class="mute">Get prices for a list, then save it here.</p>':c&&!c.auto?`<p class="mute">Open now: <strong>${esc(c.name)}</strong>. Changes save by themselves.</p>`:'<label>Name this list<input id="sname" maxlength="60" placeholder="e.g. Commander deck"></label><button class="main" id="ssave">Save list</button>';
+  $('slist').innerHTML=S.lists.map(l=>`<div class="sl ${l.id===S.cur?'on':''}"><button class="o" data-l="${esc(l.id)}" ${busy?'disabled':''}>${esc(l.name)}<small>${l.items.reduce((t,i)=>t+i.qty,0)} cards · ${new Date(l.at).toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</small></button><button class="d" data-x="${esc(l.id)}" aria-label="Delete ${esc(l.name)}">Delete</button></div>`).join('')||'<p class="mute" style="padding:8px">No saved lists yet.</p>';
+}
+function saveList(){
+  const name=($('sname').value.trim()||'List '+new Date().toLocaleDateString('en-PH',{month:'short',day:'numeric'})).slice(0,60);let c=curList();
+  $('sname').blur();
+  if(c){c.name=name;c.auto=false;c.at=Date.now()}else{c={id:'l'+Date.now(),name,at:Date.now(),items:[]};S.lists.unshift(c);S.cur=c.id}
+  if(save())$('status').textContent=`Saved “${name}”.`;drawSaved();
+}
+$('sform').onclick=e=>{if(e.target.id==='ssave')saveList()};
+$('sform').onkeydown=e=>{if(e.target.id==='sname'&&e.key==='Enter')saveList()};
+$('slist').onclick=e=>{const o=e.target.closest('[data-l]'),x=e.target.closest('[data-x]');
+  if(x){if(x.textContent==='Delete'){x.textContent='Sure?';return}S.lists=S.lists.filter(l=>l.id!==x.dataset.x);if(S.cur===x.dataset.x)S.cur=null;save();drawSaved();return}
+  if(!o||busy)return;const l=S.lists.find(l=>l.id===o.dataset.l);if(l.id===S.cur){ss(false);return}
+  const items=JSON.parse(JSON.stringify(l.items));stash();S.items=items;S.cur=S.lists.some(y=>y.id===l.id)?l.id:null;
+  save();draw();if($('saved').classList.contains('open'))ss(false);refresh()};
+function totals(){
+  let t=0,none=0,n=0;for(const it of S.items){const w=vals(it),v=w[cheapest(w)];n+=it.qty;v?t+=v*it.qty:none+=it.qty}
+  $('total').textContent=n?`${n} card${n>1?'s':''} · cheapest total ${peso(t)}${none?` (${none} without a price)`:''}`:'';
+}
+function draw(){
+  const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.id));
+  $('items').innerHTML=S.items.map(it=>{const p=chosen(it);return`<article class="item" data-id="${esc(it.id)}">
+<img src="${esc(p.img)}" alt="${esc(it.name)}, ${esc(p.setName)}"><div>
+<div class="top"><h2>${it.qty>1?it.qty+' × ':''}${esc(it.name)}</h2><button data-act="del" aria-label="Remove ${esc(it.name)}">Remove</button></div>
+<p class="mute">${esc(label(p))}</p>
+<p class="mute"><a href="${esc(p.url)}" target="_blank" rel="noopener">TCGplayer</a> · <a href="https://www.hareruyamtg.com/en/products/search?product=${encodeURIComponent(it.name.split(' // ')[0])}" target="_blank" rel="noopener">Hareruya</a> · checked ${new Date(it.at).toLocaleDateString('en-PH',{month:'short',day:'numeric'})}</p>
+<label style="margin-top:8px">Condition<select data-act="cond">${Object.keys(NAMES).map(k=>`<option value="${k}" ${k===it.cond?'selected':''}>${NAMES[k]}</option>`).join('')}</select></label></div>
+<div class="cmp">${(()=>{const {o,best}=outs(it),inp=(k,u,st)=>`<span class="unit">${u}<input data-act="${k}" type="number" inputmode="decimal" min="0" step="${st}" value="${esc(k==='yen'?(it.yen||dailyHareruyaPrice(it)?.price_jpy||''):(it[k]||(k==='mid'&&p.mid)||''))}" placeholder="${k==='mid'&&p.mid||''}" aria-label="${LABEL[k]} price for ${esc(it.name)}"></span>`;
+return ['tcg','mid','ck','yen','ask'].map(k=>`<div class="line ${k===best?'best':''}" data-k="${k}"><b>${LABEL[k]}</b>${k==='tcg'?`<span>${p.usd?'$'+p.usd.toFixed(2):'–'}</span>`:k==='mid'?inp(k,'$','0.01'):k==='ck'?`<span>${cardKingdomPrice(p)?'$'+Number(cardKingdomPrice(p).price_usd).toFixed(2):'–'}</span>`:k==='yen'?inp(k,'¥','1'):inp(k,'₱','1')}<span class="out">${o[k]}</span></div>`).join('')})()}
+<div class="mw">${midWarn(it)}</div>
+<div class="v">${verdict(it)}</div>
+<div class="addrow"><label>Price to use<select class="pay">${payOpts(it)}</select></label><button class="main" data-act="basket">Add to basket</button></div></div>
+<details data-id="${esc(it.id)}-har" ${open.has(it.id+'-har')?'open':''}><summary>Import Hareruya prices</summary><p class="mute" style="margin-top:6px">Open the Hareruya link, select all, copy, then paste here.</p><textarea data-act="har" aria-label="Paste Hareruya results">${esc(it.har?'Pasted. Paste again to replace.':'')}</textarea><div class="ho">${options(it)}</div></details>
+<details data-id="${esc(it.id)}" ${open.has(it.id)||!it.picked?'open':''}><summary>${it.prints.length} versions and finishes</summary>${it.picked?'':'<p class="pickme">Which version is it? Tap the one the seller has. The cheapest is selected for now.</p>'}<div class="prints">${[...it.prints].sort((a,b)=>(a.key===it.requestedPrint?.key?-1:0)-(b.key===it.requestedPrint?.key?-1:0)).map(q=>{const vp=versionPrices(it,q),priority=q.key===it.requestedPrint?.key;return `<button class="${priority?'requested-print':''}" data-act="pick" data-key="${esc(q.key)}" aria-pressed="${q.key===p.key}"><img loading="lazy" src="${esc(q.img)}" alt="">${priority?'<small class="requested-tag">Requested printing</small>':''}<b>${vp.tcg}</b>${esc(label(q))}<div class="version-prices"><span><small>TCG Market</small><b>${vp.tcg}</b></span><span><small>Listed median</small><b>${vp.mid}</b></span><span class="ck-source ${vp.hasKingdom?'available':''}"><small>Card Kingdom NM</small><b class="ck-price">${vp.kingdom}</b></span><span class="${vp.hasHar?'available':''}"><small>Hareruya</small><b>${vp.har}</b></span></div></button>`}).join('')}</div></details></article>`}).join('');
   totals();drawSaved();
 }
 const find=e=>S.items.find(i=>i.id===e.target.closest('.item')?.dataset.id);
