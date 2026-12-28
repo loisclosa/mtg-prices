@@ -418,7 +418,7 @@ function versionPrices(it,q){
   const tcg=q.usd?peso(q.usd*S.rate*conditionCut):'—';
   const mid=(num(q.mid)||q.mid)?peso((num(q.mid)||q.mid)*S.rate*conditionCut):'—';
   const har=h?peso(Number(h.price_jpy)*S.yrate):'—';
-  const kingdom=ck?'<span class="ck-usd">
+  const kingdom=ck?'<span class="ck-usd">$'+Number(ck.price_usd).toFixed(2)+'</span><span class="ck-peso">'+peso(Number(ck.price_usd)*S.rate)+'</span>':'—';
   return {tcg,mid,har,kingdom,hasHar:!!h,hasKingdom:!!ck};
 }
 function vals(it){const p=chosen(it),u=p.usd,m=num(it.mid)||p.mid,y=num(it.yen)||Number(dailyHareruyaPrice(it)?.price_jpy)||null,ck=cardKingdomPrice(p);
