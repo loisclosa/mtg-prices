@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MTG Peso Price Checker</title>
 <style>
-:root{color-scheme:dark;--bg:#191835;--card:#22213f;--ink:#ffffff;--mute:#a8a8c2;--line:#383753;--acc:#4db1ff;--acc-strong:#7876fd;--good:#72c8ff;--goodbg:#142d4b;--ok:#b8b5ff;--okbg:#302d62;--bad:#ff9da8;--badbg:#48263f;--grey:#77838f;--white:#ffffff}
+:root{color-scheme:dark;--bg:#17121d;--card:#302538;--card-raised:#51405f;--ink:#e8ddeb;--mute:#b09bbb;--line:#796487;--acc:#e8ddeb;--acc-strong:#b09bbb;--good:#e8ddeb;--goodbg:#51405f;--ok:#d5c5dc;--okbg:#51405f;--bad:#e6a9b8;--badbg:#482b3a;--grey:#796487;--white:#e8ddeb}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{max-width:920px;margin:0 auto;padding:20px 16px 60px}
@@ -89,6 +89,25 @@ a,summary{color:var(--acc)}
 .verdict.good{color:#a8e0ff;background:#153654}.verdict.okay{color:#d2d0ff;background:#302d62}.verdict.bad{color:#ffb6bf;background:#48263f}
 input:focus,textarea:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
 #bbar{background:var(--acc);color:#10172e}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+
+/* Premium plum / lavender visual direction */
+body{background:radial-gradient(ellipse at 50% -18%,#51405f 0%,#302538 34%,#17121d 76%);background-attachment:fixed;color:var(--ink);font-family:"Raleway",system-ui,sans-serif}
+h1,h2,h3,.price,.top h2{font-family:"Barlow",system-ui,sans-serif;letter-spacing:.01em}
+.panel,.item,#basket,#saved,.deck-card{background:linear-gradient(155deg,rgba(81,64,95,.72),rgba(48,37,56,.96) 58%);border-color:rgba(176,155,187,.24);box-shadow:0 12px 30px rgba(5,2,10,.28),inset 0 1px 0 rgba(232,221,235,.035)}
+button{border-color:rgba(176,155,187,.32);background:#302538;color:var(--ink);border-radius:9px;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+button:hover:not(:disabled){background:#51405f;border-color:#b09bbb;box-shadow:0 5px 16px rgba(5,2,10,.2)}
+button.main{background:#e8ddeb;border-color:#e8ddeb;color:#17121d;font-weight:700;box-shadow:0 5px 16px rgba(5,2,10,.22)}
+button.main:hover:not(:disabled){background:#f4edf5;border-color:#f4edf5}
+a,summary{color:#d9c9e0}
+input,textarea,select{background:rgba(23,18,29,.78);border-color:rgba(176,155,187,.3);color:var(--ink)}
+input:focus,textarea:focus,select:focus{border-color:#e8ddeb;box-shadow:0 0 0 3px rgba(176,155,187,.18)}
+.line{background:rgba(23,18,29,.24);border-color:rgba(176,155,187,.24)}
+.line.best,.sl.on{border-color:#b09bbb;background:rgba(81,64,95,.58)}
+.prints button[aria-pressed=true]{outline-color:#e8ddeb;border-color:#e8ddeb;background:rgba(81,64,95,.72);box-shadow:0 0 0 1px rgba(232,221,235,.2),0 8px 20px rgba(5,2,10,.24)}
+.verdict.good{color:#e8ddeb;background:#51405f}.verdict.okay{color:#d5c5dc;background:#51405f}.verdict.bad{color:#f0c0cb;background:#482b3a}
+#bbar{background:#e8ddeb;color:#17121d}
+#basket{backdrop-filter:blur(16px)}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 </style>
 </head>
